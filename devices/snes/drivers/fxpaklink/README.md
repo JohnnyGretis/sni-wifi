@@ -19,7 +19,8 @@ application -> SNI on your computer -> Wi-Fi -> link -> FX Pak Pro / SD2SNES
 1. Plug the link into the cartridge's USB port, power it, and connect it to your Wi-Fi from the console.
 2. Start SNI. The cartridge appears as `FX Pak Pro Wi-Fi (sd2snes.local:23074)`.
 
-The first detection can take a few seconds while the `sd2snes.local` name is looked up.
+The first detection can take a few seconds while the `sd2snes.local` name is looked up. If the system cannot resolve a `.local`
+name (a Linux build without cgo cannot), the driver asks the network itself with multicast DNS.
 
 ## Configuration
 

@@ -2,7 +2,7 @@
 
 **English** · [Français](README.fr.md)
 
-### ⬇️ [Download SNI Wi-Fi for Windows](https://github.com/JohnnyGretis/sni-wifi/releases/latest)
+### ⬇️ [Download SNI Wi-Fi (Windows and Linux)](https://github.com/JohnnyGretis/sni-wifi/releases/latest)
 
 This is an unofficial fork of [SNI (Super Nintendo Interface)](https://github.com/alttpo/sni) that adds one
 thing: it can reach an **FX Pak Pro / SD2SNES over your home network**, through an ESP32-S3
@@ -11,7 +11,7 @@ thing: it can reach an **FX Pak Pro / SD2SNES over your home network**, through 
 **In short**
 
 1. [Set up the cartridge and the Link](#setting-up-the-cartridge-and-the-link-once), including your Wi-Fi (only once).
-2. [Run `sni.exe`](#running-sni-wi-fi) on your PC.
+2. [Run SNI Wi-Fi](#running-sni-wi-fi) on your PC (`sni.exe` on Windows, `./sni` on Linux).
 3. [Open your application](#applications): tracker, file manager, etc.
 
 **Contents:** [Two ways to connect](#two-ways-to-connect) · [What you need](#what-you-need) ·
@@ -104,6 +104,8 @@ Good to know:
 
 ## Running SNI Wi-Fi
 
+### Windows
+
 1. [Download the zip](https://github.com/JohnnyGretis/sni-wifi/releases/latest) and extract it. Nothing to install.
 2. Close any other SNI or QUsb2Snes.
 3. Run `sni.exe`. Windows may warn you because the program is not signed.
@@ -138,7 +140,9 @@ give the Link's address: `SNI_FXPAKLINK_HOSTS=192.168.1.50:23074 ./sni` (use the
 On Ubuntu, `manage_files` may need two libraries: `sudo apt install libsm6 libice6`. Inside Ubuntu under Windows (WSL),
 the name `sd2snes.local` is not found, so give the address.
 
-These builds are new. The two `amd64` ones were run in Ubuntu 24.04 under Windows. The tray icon, ARM boards,
+These builds are new. The two `amd64` ones were run in Ubuntu 24.04 under Windows: with the Link's
+address they found the cartridge and listed its files, and an earlier build read and wrote memory during a game.
+File transfers, the tray icon, ARM boards,
 a real Linux PC and the USB cable on Linux have not been tried.
 
 ## Applications
@@ -152,7 +156,7 @@ a real Linux PC and the USB cable on Linux have not been tried.
 | [Muffins ALttPR tracker](https://alttprtracker.mfns.dev/) (web, in Chrome) | Keep Host `localhost` ([details](#muffins-tracker-settings)) |
 | `manage_files` and `send_file` (included) | Nothing special |
 
-These were tried on real hardware. Other applications that work with SNI should work too.
+These were tried on real hardware, on Windows. Other applications that work with SNI should work too.
 
 ### EmoTracker settings
 
@@ -198,15 +202,15 @@ See `snfm_user_manual.md` in the download.
 | --- | --- |
 | The cartridge does not appear | Console on, Link powered, and on the same network as the PC |
 | It worked before and is gone | Another SNI may have started instead: look for **wifi** at the top of the tray menu, quit it and start this one |
-| Still nothing | In PowerShell: `Test-NetConnection sd2snes.local -Port 23074`. If it fails, [set the IP address](#settings) shown on the console |
+| Still nothing | On Windows, in PowerShell: `Test-NetConnection sd2snes.local -Port 23074`. If it fails, [set the IP address](#settings) shown on the console |
 | `sni.exe` says it cannot start | Another SNI is already running |
 | Writing to memory during a game fails | It needs a running game without an enhancement chip, or a DSP game |
 
-Logs are in `%LOCALAPPDATA%\sni`. Attach them when you [report a problem](https://github.com/JohnnyGretis/sni-wifi/issues).
+Logs are in `%LOCALAPPDATA%\sni` on Windows and `~/.config/sni` on Linux. Attach them when you [report a problem](https://github.com/JohnnyGretis/sni-wifi/issues).
 
 ### Settings
 
-Optional. In `%LOCALAPPDATA%\sni\config.yaml`:
+Optional. In `%LOCALAPPDATA%\sni\config.yaml` (Linux: `~/.config/sni/config.yaml`):
 
 ```yaml
 # use an IP address if your network does not resolve sd2snes.local; several entries can be comma separated
@@ -229,7 +233,8 @@ The environment variables `SNI_FXPAKLINK_HOSTS` and `SNI_FXPAKLINK_DISABLE` do t
 
 ## What was tested
 
-Hardware used: sd2snes Mk.III, firmware 3.0.1, Link 1.0.0, Windows 11. Not tried yet: FX Pak Pro hardware, long play
+Hardware used: sd2snes Mk.III, firmware 3.0.1, Link 1.0.0, Windows 11. The list below is for Windows; for Linux, see
+[Linux](#linux-experimental). Not tried yet: FX Pak Pro hardware, long play
 sessions, Archipelago. Reports from other setups are welcome in the
 [issues](https://github.com/JohnnyGretis/sni-wifi/issues).
 
