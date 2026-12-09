@@ -181,7 +181,8 @@ Start `sni.exe` first, then open the tracker in **Chrome**, **Edge**, **Firefox*
 | Host | `localhost` (the default) |
 | Port | `23074` (the default) |
 
-Then click **Launch Tracker**. An **error** status usually means `sni.exe` is not running.
+Then click **Launch Tracker**. The first time, your browser asks to “access other apps and services on this device”: click **Allow**, otherwise
+the tracker cannot reach SNI. An **error** status usually means `sni.exe` is not running.
 
 ### Managing files
 

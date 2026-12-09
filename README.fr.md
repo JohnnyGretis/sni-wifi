@@ -189,7 +189,9 @@ Lancez d'abord `sni.exe`, puis ouvrez le tracker dans **Chrome**, **Edge**, **Fi
 | Host | `localhost` (la valeur par défaut) |
 | Port | `23074` (la valeur par défaut) |
 
-Cliquez ensuite sur **Launch Tracker**. Un statut **error** veut généralement dire que `sni.exe` n'est pas ouvert.
+Cliquez ensuite sur **Launch Tracker**. La première fois, le navigateur demande d'« accéder à d'autres applis et services sur cet appareil » : cliquez sur
+**Autoriser**, sinon le tracker ne peut pas joindre SNI. Un statut **error** veut généralement dire que `sni.exe` n'est
+pas ouvert.
 
 ### Gérer les fichiers
 
