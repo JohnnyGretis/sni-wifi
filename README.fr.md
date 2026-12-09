@@ -51,7 +51,7 @@ mais aucune n'a été testée.
 | Carte | **ESP32-S3 N16R8** à deux ports USB-C |
 | Alimentation | Chargeur USB 5 V (1 A recommandé) avec son câble |
 | Câble | De la carte à la cartouche (USB-C vers micro-USB sur la photo officielle) |
-| Ordinateur | Windows 64 bits. Autres systèmes : [compiler soi-même](https://github.com/JohnnyGretis/sni-wifi/blob/main/BUILD.md), non testé |
+| Ordinateur | Windows 64 bits, ou Linux (expérimental). Autres systèmes : [compiler soi-même](https://github.com/JohnnyGretis/sni-wifi/blob/main/BUILD.md), non testé |
 | Réseau | Un Wi-Fi de maison en 2,4 GHz, avec le PC sur le même réseau |
 
 ## Préparer la cartouche et le Link (une seule fois)
@@ -123,6 +123,29 @@ secondes, et après avoir éteint et rallumé la console, elle revient toute seu
 > **Un seul SNI peut tourner à la fois, et d'autres programmes fournissent le leur, sans Wi-Fi** (Archipelago, par
 > exemple, peut le lancer tout seul). Lancez celui-ci **en premier**. Pour savoir lequel tourne, faites un clic droit
 > sur l'icône : la première ligne de celui-ci contient **wifi**.
+
+### Linux (expérimental)
+
+| Téléchargement | Pour |
+| --- | --- |
+| `...-linux-amd64.tar.xz` | PC 64 bits avec bureau : icône près de l'horloge |
+| `...-linux-amd64-notray.tar.xz` | PC 64 bits sans zone de notification : fonctionne dans un terminal |
+| `...-linux-arm64.tar.xz`, `...-arm64-notray.tar.xz` | Cartes ARM 64 bits (sans gestionnaire de fichiers) |
+
+```
+tar xf sni-wifi-*-linux-amd64.tar.xz
+cd sni-wifi-*-linux-amd64
+./sni
+```
+
+Les réglages sont dans `~/.config/sni/config.yaml` (ou `~/.sni` si ce dossier existe déjà). Si la cartouche n'est pas
+trouvée, indiquez l'adresse du Link : `SNI_FXPAKLINK_HOSTS=192.168.1.50:23074 ./sni` (celle affichée sur la console).
+
+Sous Ubuntu, `manage_files` peut demander deux bibliothèques : `sudo apt install libsm6 libice6`. Dans Ubuntu sous
+Windows (WSL), le nom `sd2snes.local` n'est pas trouvé : indiquez l'adresse.
+
+Ces versions sont nouvelles. Les deux versions `amd64` ont été lancées dans Ubuntu 24.04 sous Windows. L'icône,
+les cartes ARM, un vrai PC Linux et le câble USB sous Linux n'ont pas été essayés.
 
 ## Applications
 

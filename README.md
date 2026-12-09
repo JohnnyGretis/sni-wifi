@@ -48,7 +48,7 @@ SNI **if they speak the same protocol as the sd2snes+ Link**, but none has been 
 | Board | **ESP32-S3 N16R8** with two USB-C ports |
 | Power | 5 V USB charger (1 A recommended) with its cable |
 | Cable | From the board to the cartridge (USB-C to micro-USB on the official photo) |
-| Computer | Windows 64-bit. Other systems: [build from source](https://github.com/JohnnyGretis/sni-wifi/blob/main/BUILD.md), untested |
+| Computer | Windows 64-bit, or Linux (experimental). Other systems: [build from source](https://github.com/JohnnyGretis/sni-wifi/blob/main/BUILD.md), untested |
 | Network | A 2.4 GHz home Wi-Fi, with the PC on the same network |
 
 ## Setting up the cartridge and the Link (once)
@@ -117,6 +117,29 @@ after the console is switched off and on it comes back on its own after a short 
 > **Only one SNI can run at a time, and other programs ship their own, without Wi-Fi** (Archipelago, for example, can
 > start it by itself). Start this one **first**. To check which one is running, right-click the tray icon: the top line
 > of this one says **wifi**.
+
+### Linux (experimental)
+
+| Download | For |
+| --- | --- |
+| `...-linux-amd64.tar.xz` | 64-bit PC with a desktop: icon in the system tray |
+| `...-linux-amd64-notray.tar.xz` | 64-bit PC without a tray: runs in a terminal |
+| `...-linux-arm64.tar.xz`, `...-arm64-notray.tar.xz` | ARM 64-bit boards (no file manager) |
+
+```
+tar xf sni-wifi-*-linux-amd64.tar.xz
+cd sni-wifi-*-linux-amd64
+./sni
+```
+
+Settings are in `~/.config/sni/config.yaml` (or `~/.sni` if that folder already exists). If the cartridge is not found,
+give the Link's address: `SNI_FXPAKLINK_HOSTS=192.168.1.50:23074 ./sni` (use the address shown on the console).
+
+On Ubuntu, `manage_files` may need two libraries: `sudo apt install libsm6 libice6`. Inside Ubuntu under Windows (WSL),
+the name `sd2snes.local` is not found, so give the address.
+
+These builds are new. The two `amd64` ones were run in Ubuntu 24.04 under Windows. The tray icon, ARM boards,
+a real Linux PC and the USB cable on Linux have not been tried.
 
 ## Applications
 
