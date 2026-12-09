@@ -69,7 +69,7 @@ Un tracker qui permet de choisir l'hôte peut aussi se connecter directement au 
 | Lancer un jeu, reset, menu | oui | oui |
 | Écriture en mémoire pendant une partie (WRAM) | oui | oui |
 | Écriture dans la sauvegarde (SRAM) | oui | oui |
-| Interfaces gRPC et usb2snes de SNI | oui | oui |
+| Interfaces gRPC et usb2snes de SNI | non couvert | oui |
 | Déplacer vers un autre dossier | refusé | **impossible**, voir ci-dessous |
 
 **Déplacer des fichiers :** le Link ne permet pas de déplacer un fichier vers un autre dossier ; glisser un fichier

@@ -69,7 +69,7 @@ A tracker that lets you set the host can also connect to the Link directly, with
 | Boot, reset, menu | yes | yes |
 | Memory writes during a game (WRAM) | yes | yes |
 | Save RAM writes | yes | yes |
-| SNI gRPC and usb2snes interfaces | yes | yes |
+| SNI gRPC and usb2snes interfaces | not covered | yes |
 | Move to another folder | refused | **not possible**, see below |
 
 **Moving files:** the Link does not allow moving a file to another folder, so dragging a file onto a folder in
