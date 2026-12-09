@@ -30,17 +30,41 @@ apparaît comme « FX Pak Pro USB (COM…) ». Aucun réglage à changer.
 | Lien Wi-Fi | Carte ESP32-S3 N16R8 programmée comme [sd2snes+ Link](https://sd2snes.ludufre.com/link/) |
 | Ordinateur | Windows (téléchargement fourni). Autres systèmes : [compiler soi-même](BUILD.md), non testé |
 
+## D'abord : mettre votre Wi-Fi dans le Link (une seule fois)
+
+> [!IMPORTANT]
+> SNI ne demande jamais votre Wi-Fi. Le nom du réseau et le mot de passe s'entrent **dans le Link (la carte
+> ESP32-S3)**, à partir de la console. Tant que ce n'est pas fait, SNI ne peut pas trouver la cartouche en Wi-Fi.
+
+1. **Programmez la carte** avec son [installateur web](https://sd2snes.ludufre.com/link/install/), dans Chrome, Edge
+   ou Opera. Branchez la carte à l'ordinateur par son port **COM** (ou UART).
+2. **Branchez-la :**
+   - le port **USB** (OTG) de la carte au **port USB de la cartouche** ;
+   - le port **COM** (UART) de la carte à un **chargeur USB 5 V** (1 A recommandé).
+3. Allumez la console. Au menu sd2snes+, appuyez sur **X**, puis ouvrez **Link** → **Wi-Fi**.
+4. Lancez la recherche des réseaux, choisissez le vôtre et tapez le mot de passe avec le clavier à l'écran.
+5. Attendez quelques secondes : l'écran affiche le réseau, l'**adresse IP** et le signal.
+
+Bon à savoir :
+
+* L'ESP32-S3 se connecte seulement au Wi-Fi **2,4 GHz**, pas au 5 GHz.
+* Votre ordinateur doit être sur le **même réseau de la maison** que le Link. Les réseaux « invité » le bloquent
+  souvent.
+* Si le Link ne connaît aucun réseau, après environ 30 s il en crée un, nommé `sd2snes-XXXX`. Connectez-y un
+  téléphone et ouvrez `http://192.168.4.1` pour configurer votre Wi-Fi.
+
+Les [instructions du Link](https://sd2snes.ludufre.com/link/install/) font foi si quelque chose diffère.
+
 ## Démarrage rapide
 
-1. Installez le Link selon [ses propres instructions](https://sd2snes.ludufre.com/link/), branchez-le dans le
-   port USB de la cartouche et connectez-le au Wi-Fi depuis le menu de la console.
+1. Installez le Link et son Wi-Fi (ci-dessus).
 2. Téléchargez le zip sur la [page Releases](../../releases) et décompressez-le.
 3. Fermez tout autre SNI ou QUsb2Snes.
 4. Lancez `sni.exe`. Une icône apparaît près de l'horloge, et la cartouche s'affiche sous
    `FX Pak Pro Wi-Fi (sd2snes.local:23074)`.
 5. Lancez votre application.
 
-Il n'y a rien à configurer : le Link est trouvé par son nom, `sd2snes.local`. La première détection peut
+Il n'y a rien à configurer dans SNI : le Link est trouvé par son nom, `sd2snes.local`. La première détection peut
 prendre quelques secondes.
 
 ### Gérer les fichiers
