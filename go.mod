@@ -17,6 +17,7 @@ require (
 	go.bug.st/serial v1.6.4
 	google.golang.org/grpc v1.76.0
 	google.golang.org/protobuf v1.36.10
+	golang.org/x/net v0.42.0
 )
 
 require (
@@ -41,7 +42,6 @@ require (
 	github.com/subosito/gotenv v1.6.0 // indirect
 	go.uber.org/atomic v1.9.0 // indirect
 	go.uber.org/multierr v1.9.0 // indirect
-	golang.org/x/net v0.42.0 // indirect
 	golang.org/x/sys v0.34.0 // indirect
 	golang.org/x/text v0.27.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20250804133106-a7a43d27e69b // indirect

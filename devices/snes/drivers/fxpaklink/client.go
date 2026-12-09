@@ -58,7 +58,7 @@ func dial(ctx context.Context, hostPort string) (*client, error) {
 	ctx, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
 
-	conn, br, _, err := ws.Dialer{}.Dial(ctx, "ws://"+hostPort+"/")
+	conn, br, _, err := ws.Dialer{NetDial: dialHost}.Dial(ctx, "ws://"+hostPort+"/")
 	if err != nil {
 		return nil, fmt.Errorf("connect to %s: %w", hostPort, err)
 	}
