@@ -8,6 +8,9 @@ qui ajoute une chose : rejoindre une **FX Pak Pro / SD2SNES par votre réseau lo
 
 Les applications qui fonctionnent déjà avec SNI continuent de fonctionner telles quelles.
 
+**Le câble USB fonctionne toujours.** Ce SNI garde la connexion USB d'origine : branchez le câble au lieu du Link,
+et la cartouche apparaît comme « FX Pak Pro USB (COM…) ». Aucun réglage à changer.
+
 ```mermaid
 flowchart LR
     A["Vos applications<br/>(gestionnaire de fichiers, trackers, clients)"] --> B["SNI Wi-Fi<br/>sur votre PC"]
