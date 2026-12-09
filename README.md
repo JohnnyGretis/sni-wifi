@@ -2,11 +2,25 @@
 
 **English** · [Français](README.fr.md)
 
-This is an unofficial fork of [SNI (Super Nintendo Interface)](https://github.com/alttpo/sni) that adds one
-thing: it can reach an **FX Pak Pro / SD2SNES over your local network**, through an ESP32-S3
-[sd2snes+ Link](https://sd2snes.ludufre.com/link/?lang=en).
+### ⬇️ [Download SNI Wi-Fi for Windows](https://github.com/JohnnyGretis/sni-wifi/releases/latest)
 
-Applications that already work with SNI keep working as they are.
+This is an unofficial fork of [SNI (Super Nintendo Interface)](https://github.com/alttpo/sni) that adds one
+thing: it can reach an **FX Pak Pro / SD2SNES over your home network**, through an ESP32-S3
+[sd2snes+ Link](https://sd2snes.ludufre.com/link/?lang=en). Your trackers and tools keep working with SNI as before.
+
+**In short**
+
+1. [Set up the cartridge and the Link](#setting-up-the-cartridge-and-the-link-once), including your Wi-Fi (only once).
+2. [Run `sni.exe`](#running-sni-wi-fi) on your PC.
+3. [Open your application](#applications): tracker, file manager, etc.
+
+**Contents:** [Two ways to connect](#two-ways-to-connect) · [What you need](#what-you-need) ·
+[Setup](#setting-up-the-cartridge-and-the-link-once) · [Running](#running-sni-wi-fi) · [Applications](#applications) ·
+[Troubleshooting](#troubleshooting) · [Safety](#safety) · [What was tested](#what-was-tested)
+
+> [!NOTE]
+> This project is not affiliated with or endorsed by the SNI authors or by the sd2snes+ Link project.
+> Please report problems with the Wi-Fi driver [here](https://github.com/JohnnyGretis/sni-wifi/issues), not to them.
 
 ## Two ways to connect
 
@@ -26,17 +40,16 @@ SNI **if they speak the same protocol as the sd2snes+ Link**, but none has been 
 > Modifying your cartridge is **at your own risk**. The author of this project takes no responsibility for any damage,
 > and a modification may void your warranty.
 
-> [!NOTE]
-> This project is not affiliated with or endorsed by the SNI authors or by the sd2snes+ Link project.
-> Please report problems with the Wi-Fi driver here, not to them.
-
 ## What you need
 
 | | |
 | --- | --- |
-| Cartridge | FX Pak Pro or SD2SNES with the [sd2snes+ firmware](https://github.com/ludufre/sd2snes) 3.0 or newer |
-| Wi-Fi link | ESP32-S3 N16R8 board flashed as a [sd2snes+ Link](https://sd2snes.ludufre.com/link/?lang=en) |
-| Computer | Windows (the provided download). Other systems: [build from source](BUILD.md), untested |
+| Cartridge | FX Pak Pro or SD2SNES with the [sd2snes+ firmware](https://github.com/ludufre/sd2snes) **3.0 or newer** |
+| Board | **ESP32-S3 N16R8** with two USB-C ports |
+| Power | 5 V USB charger (1 A recommended) with its cable |
+| Cable | From the board to the cartridge (USB-C to micro-USB on the official photo) |
+| Computer | Windows 64-bit. Other systems: [build from source](https://github.com/JohnnyGretis/sni-wifi/blob/main/BUILD.md), untested |
+| Network | A 2.4 GHz home Wi-Fi, with the PC on the same network |
 
 ## Setting up the cartridge and the Link (once)
 
@@ -48,7 +61,7 @@ This is a short version of the official sd2snes+ guides by [ludufre](https://git
 **Follow them if anything differs:** [firmware](https://sd2snes.ludufre.com/?lang=en#comecar) ·
 [Link installation, with photos](https://sd2snes.ludufre.com/link/install/?lang=en).
 
-### 1. sd2snes+ firmware on the SD card (3.0 or newer)
+### 1. sd2snes+ firmware on the SD card
 
 1. Back up your SD card.
 2. Download the full package from the [sd2snes+ site](https://sd2snes.ludufre.com/?lang=en#downloads).
@@ -60,8 +73,7 @@ Some special-chip games also need BIOS files that you supply yourself: see the s
 
 ### 2. Flash the ESP32-S3 board
 
-You need an **ESP32-S3 N16R8** board with two USB-C ports, a 5 V USB charger (1 A recommended) with its cable, and a
-cable from the board to the cartridge (USB-C to micro-USB on the official photo). Nothing to solder.
+Nothing to solder.
 
 1. On a computer, open the [installer](https://sd2snes.ludufre.com/link/install/?lang=en) in Chrome, Edge or Opera
    and click **Connect and flash**.
@@ -83,45 +95,41 @@ No new port? Try another cable (some only charge) or install the board's USB dri
 3. Type the password with the on-screen keyboard and confirm.
 4. After a few seconds the screen shows the network, the **IP address** and the signal.
 
+Good to know:
+
 * The ESP32-S3 only connects to **2.4 GHz** Wi-Fi, not 5 GHz.
 * Your computer must be on the **same home network** as the Link. Guest networks often block this.
 * If the Link knows no network, after about 30 s it creates its own, named `sd2snes-XXXX`. Connect a phone to it and
   open `http://192.168.4.1` to set up your Wi-Fi.
 
-## Quick start
+## Running SNI Wi-Fi
 
-1. Set up the cartridge, the Link and its Wi-Fi (above).
-2. Download the zip from the [Releases page](../../releases) and extract it.
-3. Close any other SNI or QUsb2Snes that is running.
-4. Run `sni.exe`. An icon appears near the clock, and the cartridge shows up as
-   `FX Pak Pro Wi-Fi (sd2snes.local:23074)`.
-5. Start your application.
+1. [Download the zip](https://github.com/JohnnyGretis/sni-wifi/releases/latest) and extract it. Nothing to install.
+2. Close any other SNI or QUsb2Snes.
+3. Run `sni.exe`. Windows may warn you because the program is not signed.
+4. An icon appears near the clock. In its **Devices** menu, the cartridge shows up as
+   `FX Pak Pro Wi-Fi (sd2snes.local:23074)`. Use **Refresh** if needed.
 
-There is nothing to configure in SNI: the Link is found by its name, `sd2snes.local`. The first detection can take a
-few seconds.
+There is nothing to configure in SNI: the Link is found by its name. The first detection can take a few seconds, and
+after the console is switched off and on it comes back on its own after a short wait.
 
-### Managing files
+> [!IMPORTANT]
+> **Only one SNI can run at a time, and other programs ship their own, without Wi-Fi** (Archipelago, for example, can
+> start it by itself). Start this one **first**. To check which one is running, right-click the tray icon: the top line
+> of this one says **wifi**.
 
-As with official SNI releases, the download includes the [Super Nintendo File Manager](https://github.com/zig-for/snfm)
-(version 1.0.11): `manage_files.exe` to browse the SD card and `send_file.exe` to send and start a ROM.
-Start `sni.exe` first, then open them. Leave the console **on the menu** while transferring files.
-See `snfm_user_manual.md` in the download.
-
-### Using it with Archipelago
-
-Archipelago ships its own `sni.exe`, without Wi-Fi support, and only one SNI can run at a time. Start this one
-first, or close the other from its tray icon.
-
-### Tried with it
+## Applications
 
 | Application | How it connects |
 | --- | --- |
 | [PopTracker](https://github.com/black-sliver/PopTracker) (auto-tracking) | through SNI Wi-Fi |
-| [EmoTracker](https://github.com/EmoTracker-Community/EmoTracker) (auto-tracking) | through SNI Wi-Fi, settings below |
-| `manage_files` and `send_file` | through SNI Wi-Fi |
+| [EmoTracker](https://github.com/EmoTracker-Community/EmoTracker) (auto-tracking) | through SNI Wi-Fi, [settings below](#emotracker-settings) |
+| `manage_files` and `send_file` (included) | through SNI Wi-Fi |
 | [Muffins ALttPR tracker](https://alttprtracker.mfns.dev/) (web, in Chrome) | straight to the Link |
 
-#### EmoTracker settings
+These were tried on real hardware. Other applications that work with SNI should work too.
+
+### EmoTracker settings
 
 Start `sni.exe` first, then in EmoTracker's auto-tracking menu choose:
 
@@ -134,12 +142,70 @@ Start `sni.exe` first, then in EmoTracker's auto-tracking menu choose:
 
 Then click **Start**. **Reset System** and **Reset to Menu** (back to the sd2snes menu) work from the same menu.
 
+### Managing files
+
+The download includes the [Super Nintendo File Manager](https://github.com/zig-for/snfm) (version 1.0.11), as official
+SNI releases do. Start `sni.exe` first, and leave the console **on the menu** during transfers.
+
+* `manage_files.exe`: browse the SD card, upload, download, rename, delete.
+* `send_file.exe`: drag a ROM onto it to send it and start it.
+
+**Moving files:** the Link cannot move a file to another folder. Drag it to your computer, then from the computer into
+the folder, and delete the old one.
+
+See `snfm_user_manual.md` in the download.
+
 ### Web trackers
 
 A tracker that lets you set the host can also connect to the Link directly, without SNI. A page served over
 `https://` can do that only in Chrome or Edge, after you allow access to the local network.
 
-## What works
+## Troubleshooting
+
+| Problem | What to check |
+| --- | --- |
+| The cartridge does not appear | Console on, Link powered, and on the same network as the PC |
+| It worked before and is gone | Another SNI may have started instead: look for **wifi** at the top of the tray menu, quit it and start this one |
+| Still nothing | In PowerShell: `Test-NetConnection sd2snes.local -Port 23074`. If it fails, [set the IP address](#settings) shown on the console |
+| `sni.exe` says it cannot start | Another SNI is already running |
+| Writing to memory during a game fails | It needs a running game without an enhancement chip, or a DSP game |
+
+Logs are in `%LOCALAPPDATA%\sni`. Attach them when you [report a problem](https://github.com/JohnnyGretis/sni-wifi/issues).
+
+### Settings
+
+Optional. In `%LOCALAPPDATA%\sni\config.yaml`:
+
+```yaml
+# use an IP address if your network does not resolve sd2snes.local; several entries can be comma separated
+fxpaklink_hosts: 192.168.1.50:23074
+# turn the Wi-Fi driver off
+fxpaklink_disable: false
+```
+
+The environment variables `SNI_FXPAKLINK_HOSTS` and `SNI_FXPAKLINK_DISABLE` do the same.
+
+## Safety
+
+> [!WARNING]
+> The Link has **no password**. Any device on your network can read and write your console's memory and SD card
+> through it. Use it only on a network you trust and never forward its ports to the internet.
+
+* Back up your SD card, especially your saves, before relying on file transfers.
+* Do not transfer files while a game is running.
+* The software is provided as is, without warranty (see the [license](LICENSE)).
+
+## What was tested
+
+Hardware used: sd2snes Mk.III, firmware 3.0.1, Link 1.0.0, Windows 11. Not tried yet: FX Pak Pro hardware, long play
+sessions, Archipelago. Reports from other setups are welcome in the
+[issues](https://github.com/JohnnyGretis/sni-wifi/issues).
+
+Reading all 128 KiB of work RAM took about 0.5 s. A 2 MiB file was sent at about 600 KiB/s and read back, identical,
+at about 550 KiB/s; speed depends on your Wi-Fi.
+
+<details>
+<summary>Detailed list</summary>
 
 | Function | Automated tests (simulated link) | Real hardware |
 | --- | --- | --- |
@@ -155,53 +221,14 @@ A tracker that lets you set the host can also connect to the Link directly, with
 | SNI gRPC and usb2snes interfaces | not covered | yes |
 | Reconnects after the console is switched off and on | dropped connection only | yes, after a short wait |
 | The original USB connection (detection, file listing) | not covered | yes |
-| Move to another folder | refused | **not possible**, see below |
+| Move to another folder | refused | **not possible** |
 
-**Moving files:** the Link does not allow moving a file to another folder, so dragging a file onto a folder in
-`manage_files` fails. Drag it to your computer, then from the computer into the folder, and delete the old one.
-
-Hardware used: sd2snes Mk.III, firmware 3.0.1, Link 1.0.0, Windows 11. Reading all 128 KiB of WRAM took about
-0.5 s. A 2 MiB file was sent at about 600 KiB/s and read back, identical, at about 550 KiB/s; speed depends on
-your Wi-Fi. Reports from other setups are welcome in the [issues](../../issues).
-
-## Settings
-
-Optional. In `%LOCALAPPDATA%\sni\config.yaml`:
-
-```yaml
-# use an IP address if your network does not resolve sd2snes.local; several entries can be comma separated
-fxpaklink_hosts: 192.168.1.50:23074
-# turn the Wi-Fi driver off
-fxpaklink_disable: false
-```
-
-The environment variables `SNI_FXPAKLINK_HOSTS` and `SNI_FXPAKLINK_DISABLE` do the same.
-
-## Troubleshooting
-
-| Problem | What to check |
-| --- | --- |
-| The cartridge does not appear | Console on, Link powered and connected to the same network as the PC |
-| Still nothing | In PowerShell: `Test-NetConnection sd2snes.local -Port 23074`. If it fails, set the IP address shown in the cartridge menu in `fxpaklink_hosts` |
-| `sni.exe` says it cannot start | Another SNI is already running |
-| Writing to WRAM fails | It needs a running game without an enhancement chip, or a DSP game |
-
-Logs are in `%LOCALAPPDATA%\sni`.
-
-## Safety
-
-> [!WARNING]
-> The Link has **no password**. Any device on your network can read and write your console's memory and SD card
-> through it. Use it only on a network you trust and never forward its ports to the internet.
-
-* Back up your SD card, especially your saves, before relying on file transfers.
-* Do not transfer files while a game is running.
-* The software is provided as is, without warranty (see the [license](LICENSE)).
+</details>
 
 ## For developers
 
-The driver lives in [`devices/snes/drivers/fxpaklink`](devices/snes/drivers/fxpaklink), with its
-[documentation](devices/snes/drivers/fxpaklink/README.md) and tests:
+The driver lives in `devices/snes/drivers/fxpaklink`, with its
+[documentation](https://github.com/JohnnyGretis/sni-wifi/blob/main/devices/snes/drivers/fxpaklink/README.md) and tests:
 
 ```
 go test ./devices/snes/drivers/fxpaklink/
@@ -213,7 +240,7 @@ The original SNI manual, including the gRPC and usb2snes interfaces, is in [READ
 
 * [SNI](https://github.com/alttpo/sni) by jsd1982 and the ALttPO contributors, which does all the real work.
 * [Super Nintendo File Manager](https://github.com/zig-for/snfm) by zig-for (MIT), included unmodified in the download.
-* [sd2snes+ and the sd2snes+ Link](https://sd2snes.ludufre.com/) by ludufre.
+* [sd2snes+ and the sd2snes+ Link](https://sd2snes.ludufre.com/?lang=en) by ludufre.
 * [sd2snes](https://github.com/mrehkopf/sd2snes) by mrehkopf.
 
 The Wi-Fi driver was written with the help of Claude (Anthropic).
