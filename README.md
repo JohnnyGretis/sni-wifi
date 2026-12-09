@@ -163,6 +163,7 @@ a real Linux PC and the USB cable on Linux have not been tried.
 | [PopTracker](https://github.com/black-sliver/PopTracker) (auto-tracking) | Nothing special |
 | [EmoTracker](https://github.com/EmoTracker-Community/EmoTracker) (auto-tracking) | Provider **SNI**, Address Space **SnesABus**, Memory Mapping **Auto** ([details](#emotracker-settings)) |
 | [Muffins ALttPR tracker](https://alttprtracker.mfns.dev/) (web, in Chrome, Edge, Firefox or Brave) | Keep Host `localhost` ([details](#muffins-tracker-settings)) |
+| [Archipelago](https://archipelago.gg/) SNI Client | Use this `sni.exe` in Archipelago's `SNI` folder ([details](#archipelago)) |
 | `manage_files` and `send_file` (included) | Nothing special |
 
 These were tried on real hardware, on Windows. Other applications that work with SNI should work too.
@@ -192,6 +193,21 @@ Start `sni.exe` first, then open the tracker in **Chrome**, **Edge**, **Firefox*
 
 Then click **Launch Tracker**. The first time, your browser asks to “access other apps and services on this device”: click **Allow**, otherwise
 the tracker cannot reach SNI. An **error** status usually means `sni.exe` is not running.
+
+### Archipelago
+
+Archipelago starts its own SNI, which has no Wi-Fi. Use this one instead, in either of two ways:
+
+* start this `sni.exe` **before** the Archipelago SNI Client, or
+* replace the `sni.exe` in Archipelago's `SNI` folder (usually `C:\ProgramData\Archipelago\SNI`) with this one. Keep a copy
+  of the original first.
+
+Then, in the SNI Client, type `/snes` **once** and wait: it attaches to the cartridge and, with an Archipelago ROM running,
+recognizes it. Connect to your server as usual.
+
+Tried with one *A Link to the Past* game for one player: the ROM was sent over Wi-Fi with `send_file`, the checks were
+read during play, and an item sent by the server arrived in the game. Right after connecting, the client may print
+`Error reading … received 0`; it reconnects by itself.
 
 ### Managing files
 
@@ -245,7 +261,7 @@ The environment variables `SNI_FXPAKLINK_HOSTS` and `SNI_FXPAKLINK_DISABLE` do t
 
 Hardware used: sd2snes Mk.III, firmware 3.0.1, Link 1.0.0, Windows 11. The list below is for Windows; for Linux, see
 [Linux](#linux-experimental). Not tried yet: FX Pak Pro hardware, long play
-sessions, Archipelago. Reports from other setups are welcome in the
+sessions. Archipelago was tried on one game for one player only. Reports from other setups are welcome in the
 [issues](https://github.com/JohnnyGretis/sni-wifi/issues).
 
 Reading all 128 KiB of work RAM took about 0.5 s. A 2 MiB file was sent at about 600 KiB/s and read back, identical,
@@ -266,6 +282,7 @@ at about 550 KiB/s; speed depends on your Wi-Fi.
 | Memory writes during a game (WRAM) | yes | yes |
 | Save RAM writes | yes | yes |
 | SNI gRPC and usb2snes interfaces | not covered | yes |
+| Archipelago SNI Client (*A Link to the Past*, one player): checks read, item received | not covered | yes |
 | Reconnects after the console is switched off and on | dropped connection only | yes, after a short wait |
 | The original USB connection (detection, file listing) | not covered | yes |
 | Move to another folder | refused | **not possible** |

@@ -169,6 +169,7 @@ les cartes ARM, un vrai PC Linux et le câble USB sous Linux n'ont pas été ess
 | [PopTracker](https://github.com/black-sliver/PopTracker) (suivi automatique) | Rien de spécial |
 | [EmoTracker](https://github.com/EmoTracker-Community/EmoTracker) (suivi automatique) | Provider **SNI**, Address Space **SnesABus**, Memory Mapping **Auto** ([détails](#réglages-demotracker)) |
 | [Tracker ALttPR Muffins](https://alttprtracker.mfns.dev/) (web, dans Chrome, Edge, Firefox ou Brave) | Garder le Host `localhost` ([détails](#réglages-du-tracker-muffins)) |
+| [Archipelago](https://archipelago.gg/), SNI Client | Utiliser ce `sni.exe` dans le dossier `SNI` d'Archipelago ([détails](#archipelago)) |
 | `manage_files` et `send_file` (inclus) | Rien de spécial |
 
 Ces applications ont été essayées sur du vrai matériel, sous Windows. Les autres applications compatibles avec SNI devraient
@@ -201,6 +202,21 @@ Lancez d'abord `sni.exe`, puis ouvrez le tracker dans **Chrome**, **Edge**, **Fi
 Cliquez ensuite sur **Launch Tracker**. La première fois, le navigateur demande d'« accéder à d'autres applis et services sur cet appareil » : cliquez sur
 **Autoriser**, sinon le tracker ne peut pas joindre SNI. Un statut **error** veut généralement dire que `sni.exe` n'est
 pas ouvert.
+
+### Archipelago
+
+Archipelago lance son propre SNI, qui n'a pas le Wi-Fi. Utilisez plutôt celui-ci, de l'une de ces deux façons :
+
+* lancer ce `sni.exe` **avant** le SNI Client d'Archipelago, ou
+* remplacer le `sni.exe` du dossier `SNI` d'Archipelago (en général `C:\ProgramData\Archipelago\SNI`) par celui-ci. Gardez
+  d'abord une copie de l'original.
+
+Ensuite, dans le SNI Client, tapez `/snes` **une seule fois** et attendez : il s'attache à la cartouche et, avec une ROM
+Archipelago lancée, la reconnaît. Connectez-vous à votre serveur comme d'habitude.
+
+Essayé avec une partie de *A Link to the Past* à un joueur : la ROM a été envoyée en Wi-Fi avec `send_file`, les coffres
+ont été lus pendant la partie, et un objet envoyé par le serveur est arrivé dans le jeu. Juste après la connexion, le
+client peut afficher `Error reading … received 0` ; il se reconnecte tout seul.
 
 ### Gérer les fichiers
 
@@ -256,7 +272,7 @@ Les variables d'environnement `SNI_FXPAKLINK_HOSTS` et `SNI_FXPAKLINK_DISABLE` f
 
 Matériel utilisé : sd2snes Mk.III, firmware 3.0.1, Link 1.0.0, Windows 11. La liste ci-dessous concerne Windows ; pour
 Linux, voir [Linux](#linux-expérimental). Pas encore essayés : la FX Pak Pro, les
-longues parties, Archipelago. Vos retours avec d'autres configurations sont bienvenus dans les
+longues parties. Archipelago n'a été essayé que sur une partie à un joueur. Vos retours avec d'autres configurations sont bienvenus dans les
 [issues](https://github.com/JohnnyGretis/sni-wifi/issues).
 
 La lecture des 128 Kio de mémoire de travail a pris environ 0,5 s. Un fichier de 2 Mio a été envoyé à environ
@@ -277,6 +293,7 @@ La lecture des 128 Kio de mémoire de travail a pris environ 0,5 s. Un fichier d
 | Écriture en mémoire pendant une partie (WRAM) | oui | oui |
 | Écriture dans la sauvegarde (SRAM) | oui | oui |
 | Interfaces gRPC et usb2snes de SNI | non couvert | oui |
+| SNI Client d'Archipelago (*A Link to the Past*, un joueur) : coffres lus, objet reçu | non couvert | oui |
 | Reconnexion après avoir éteint et rallumé la console | connexion coupée seulement | oui, après une courte attente |
 | Connexion USB d'origine (détection, liste des fichiers) | non couvert | oui |
 | Déplacer vers un autre dossier | refusé | **impossible** |
