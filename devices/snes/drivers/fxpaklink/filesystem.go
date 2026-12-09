@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 
 	"github.com/alttpo/snes-devices/devices"
 	"github.com/alttpo/snes-devices/protos/sni"
@@ -48,7 +49,15 @@ func (d *Device) RemoveFile(ctx context.Context, path string) error {
 	return d.command(ctx, "Remove", path)
 }
 
+// RenameFile renames within a folder. The Link refuses a new name that is in another folder, which file
+// managers ask for when something is dragged onto a folder.
 func (d *Device) RenameFile(ctx context.Context, path, newFilename string) error {
+	if strings.ContainsAny(newFilename, `/\`) {
+		// answered here, because the Link's own reason can be lost when it closes the connection.
+		return devices.DeviceNonFatal(fmt.Sprintf(
+			"%s: the Wi-Fi link cannot move %q to another folder; copy it to the computer and send it to that folder instead",
+			driverName, path), nil)
+	}
 	return d.command(ctx, "Rename", path, newFilename)
 }
 

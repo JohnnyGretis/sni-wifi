@@ -563,6 +563,20 @@ func TestRefusalIsReportedAndNextRequestWorks(t *testing.T) {
 	}
 }
 
+func TestMoveToAnotherFolderIsRefusedWithAReason(t *testing.T) {
+	f, _, dev := testDevice(t)
+
+	for _, newName := range []string{"test/a.sfc", "/test/a.sfc", `test\a.sfc`} {
+		err := dev.RenameFile(context.Background(), "/a.sfc", newName)
+		if err == nil || !strings.Contains(err.Error(), "another folder") || devices.IsFatal(err) {
+			t.Errorf("RenameFile(%q) = %v", newName, err)
+		}
+	}
+	if log := f.logged(); len(log) != 0 {
+		t.Errorf("the link was contacted: %q", log)
+	}
+}
+
 func TestShortSourceFails(t *testing.T) {
 	_, _, dev := testDevice(t)
 	_, err := dev.PutFile(context.Background(), "/a", 5000, io.LimitReader(bytes.NewReader(pattern(5000)), 100), nil)

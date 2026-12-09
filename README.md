@@ -64,10 +64,14 @@ A tracker that lets you set the host can also connect to the Link directly, with
 | Detection, device information | yes | yes |
 | Memory reads | yes | yes |
 | Directory listing | yes | yes |
+| File upload and download (with `manage_files`) | yes | yes |
+| Create folders, rename, remove | yes | yes |
+| Boot, reset, menu | yes | yes |
 | Save RAM / WRAM writes | yes | **not confirmed yet** |
-| File upload (a game ROM, with `manage_files`) | yes | yes |
-| Download, rename, remove, folders | yes | **not confirmed yet** |
-| Boot, reset, menu | yes | **not confirmed yet** |
+| Move to another folder | refused | **not possible**, see below |
+
+**Moving files:** the Link does not allow moving a file to another folder, so dragging a file onto a folder in
+`manage_files` fails. Drag it to your computer, then from the computer into the folder, and delete the old one.
 
 Hardware used: sd2snes Mk.III, firmware 3.0.1, Link 1.0.0, Windows 11. Reading all 128 KiB of WRAM took about
 0.5 s. Reports from other setups are welcome in the [issues](../../issues).
