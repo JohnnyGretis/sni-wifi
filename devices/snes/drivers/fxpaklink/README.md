@@ -56,6 +56,7 @@ routine. They need a running game without an enhancement chip, or a DSP game.
 | Boot, reset, menu | yes | yes |
 | WRAM writes during a game | yes | yes |
 | Save RAM writes | yes | yes |
+| Reconnect after switching the console off and on | dropped connection only | yes |
 
 On that hardware, reading all 128 KiB of WRAM took about 0.5 s, and a 2 MiB file was sent at about 600 KiB/s
 and read back, identical, at about 550 KiB/s.

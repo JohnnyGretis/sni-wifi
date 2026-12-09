@@ -70,6 +70,8 @@ Un tracker qui permet de choisir l'hôte peut aussi se connecter directement au 
 | Écriture en mémoire pendant une partie (WRAM) | oui | oui |
 | Écriture dans la sauvegarde (SRAM) | oui | oui |
 | Interfaces gRPC et usb2snes de SNI | non couvert | oui |
+| Reconnexion après avoir éteint et rallumé la console | connexion coupée seulement | oui, après une courte attente |
+| Connexion USB d'origine (détection, liste des fichiers) | non couvert | oui |
 | Déplacer vers un autre dossier | refusé | **impossible**, voir ci-dessous |
 
 **Déplacer des fichiers :** le Link ne permet pas de déplacer un fichier vers un autre dossier ; glisser un fichier
