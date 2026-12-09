@@ -52,7 +52,8 @@ routine. They need a running game without an enhancement chip, or a DSP game.
 | Memory reads | yes | yes |
 | Directory listing | yes | yes |
 | Save RAM / WRAM writes | yes | not yet |
-| Upload, download, rename, remove, folders | yes | not yet |
+| File upload | yes | yes |
+| Download, rename, remove, folders | yes | not yet |
 | Boot, reset, menu | yes | not yet |
 
 On that hardware, reading all 128 KiB of WRAM took about 0.5 s.

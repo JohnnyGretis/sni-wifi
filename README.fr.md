@@ -64,7 +64,8 @@ Un tracker qui permet de choisir l'hôte peut aussi se connecter directement au 
 | Lecture de la mémoire | oui | oui |
 | Liste des dossiers | oui | oui |
 | Écriture SRAM / WRAM | oui | **pas encore confirmé** |
-| Envoyer, télécharger, renommer, supprimer, dossiers | oui | **pas encore confirmé** |
+| Envoi de fichiers (une ROM, avec `manage_files`) | oui | oui |
+| Télécharger, renommer, supprimer, dossiers | oui | **pas encore confirmé** |
 | Lancer un jeu, reset, menu | oui | **pas encore confirmé** |
 
 Matériel utilisé : sd2snes Mk.III, firmware 3.0.1, Link 1.0.0, Windows 11. La lecture des 128 Kio de WRAM a pris
