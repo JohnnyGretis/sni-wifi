@@ -110,9 +110,22 @@ Bon à savoir :
 
 ## Lancer SNI Wi-Fi
 
+### Quel fichier télécharger ?
+
+Sur la [page des versions](https://github.com/JohnnyGretis/sni-wifi/releases/latest) :
+
+| Votre ordinateur | Fichier |
+| --- | --- |
+| **Windows** 64 bits | `sni-wifi-v0.1.0-windows-amd64.zip` |
+| **Linux** PC avec bureau (expérimental) | `sni-wifi-v0.1.0-linux-amd64.tar.xz` |
+| **Linux** PC, terminal seulement (expérimental) | `sni-wifi-v0.1.0-linux-amd64-notray.tar.xz` |
+| **Linux** carte ARM 64 bits, sans gestionnaire de fichiers (expérimental) | `sni-wifi-v0.1.0-linux-arm64.tar.xz` ou `...-arm64-notray.tar.xz` |
+
+Rien à installer : décompressez, puis lancez `sni.exe` (Windows) ou `./sni` (Linux).
+
 ### Windows
 
-1. [Téléchargez le zip](https://github.com/JohnnyGretis/sni-wifi/releases/latest) et décompressez-le. Rien à installer.
+1. Décompressez le zip.
 2. Fermez tout autre SNI ou QUsb2Snes.
 3. Lancez `sni.exe`. Windows peut vous avertir, parce que le programme n'est pas signé.
 4. Une icône apparaît près de l'horloge. Dans son menu **Devices**, la cartouche s'affiche sous
@@ -128,11 +141,7 @@ secondes, et après avoir éteint et rallumé la console, elle revient toute seu
 
 ### Linux (expérimental)
 
-| Téléchargement | Pour |
-| --- | --- |
-| `...-linux-amd64.tar.xz` | PC 64 bits avec bureau : icône près de l'horloge |
-| `...-linux-amd64-notray.tar.xz` | PC 64 bits sans zone de notification : fonctionne dans un terminal |
-| `...-linux-arm64.tar.xz`, `...-arm64-notray.tar.xz` | Cartes ARM 64 bits (sans gestionnaire de fichiers) |
+Les versions `notray` n'ont pas d'icône près de l'horloge : elles fonctionnent dans un terminal.
 
 ```
 tar xf sni-wifi-*-linux-amd64.tar.xz

@@ -24,7 +24,7 @@ name (a Linux build without cgo cannot), the driver asks the network itself with
 
 ## Configuration
 
-In `config.yaml` (`%LOCALAPPDATA%\sni\` on Windows, `~/.sni/` elsewhere), or as environment variables:
+In `config.yaml` (`%LOCALAPPDATA%\sni\` on Windows, `~/.config/sni/` on Linux), or as environment variables:
 
 | Key | Environment variable | Default | Meaning |
 | --- | --- | --- | --- |

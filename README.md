@@ -104,9 +104,22 @@ Good to know:
 
 ## Running SNI Wi-Fi
 
+### Which file do I download?
+
+On the [releases page](https://github.com/JohnnyGretis/sni-wifi/releases/latest):
+
+| Your computer | File |
+| --- | --- |
+| **Windows** 64-bit | `sni-wifi-v0.1.0-windows-amd64.zip` |
+| **Linux** PC with a desktop (experimental) | `sni-wifi-v0.1.0-linux-amd64.tar.xz` |
+| **Linux** PC, terminal only (experimental) | `sni-wifi-v0.1.0-linux-amd64-notray.tar.xz` |
+| **Linux** ARM 64-bit board, no file manager (experimental) | `sni-wifi-v0.1.0-linux-arm64.tar.xz` or `...-arm64-notray.tar.xz` |
+
+Nothing to install: extract, then run `sni.exe` (Windows) or `./sni` (Linux).
+
 ### Windows
 
-1. [Download the zip](https://github.com/JohnnyGretis/sni-wifi/releases/latest) and extract it. Nothing to install.
+1. Extract the zip.
 2. Close any other SNI or QUsb2Snes.
 3. Run `sni.exe`. Windows may warn you because the program is not signed.
 4. An icon appears near the clock. In its **Devices** menu, the cartridge shows up as
@@ -122,11 +135,7 @@ after the console is switched off and on it comes back on its own after a short 
 
 ### Linux (experimental)
 
-| Download | For |
-| --- | --- |
-| `...-linux-amd64.tar.xz` | 64-bit PC with a desktop: icon in the system tray |
-| `...-linux-amd64-notray.tar.xz` | 64-bit PC without a tray: runs in a terminal |
-| `...-linux-arm64.tar.xz`, `...-arm64-notray.tar.xz` | ARM 64-bit boards (no file manager) |
+The `notray` builds have no icon near the clock: they run in a terminal.
 
 ```
 tar xf sni-wifi-*-linux-amd64.tar.xz
