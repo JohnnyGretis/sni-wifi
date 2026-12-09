@@ -7,6 +7,7 @@ import (
 	"github.com/alttpo/snes-devices/devices"
 	"github.com/alttpo/snes-devices/protos/sni"
 	"google.golang.org/grpc/status"
+	"sni/devices/snes/displayname"
 )
 
 func grpcError(err error) error {
@@ -54,7 +55,7 @@ func (s *DevicesService) ListDevices(ctx context.Context, request *sni.DevicesRe
 
 		devs = append(devs, &sni.DevicesResponse_Device{
 			Uri:                 descriptor.Uri.String(),
-			DisplayName:         descriptor.DisplayName,
+			DisplayName:         displayname.Of(descriptor),
 			Kind:                descriptor.Kind,
 			Capabilities:        descriptor.Capabilities,
 			DefaultAddressSpace: descriptor.DefaultAddressSpace,

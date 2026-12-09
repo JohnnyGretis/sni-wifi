@@ -11,6 +11,7 @@ import (
 	"sni/cmd/sni/appversion"
 	"sni/cmd/sni/config"
 	"sni/cmd/sni/icon"
+	"sni/devices/snes/displayname"
 	"sni/util"
 	"strings"
 	"sync"
@@ -47,7 +48,7 @@ func UpdateDeviceList(deviceDescriptors []devices.DeviceDescriptor) {
 			continue
 		}
 
-		deviceMenuItems[i].SetTitle(desc.DisplayName)
+		deviceMenuItems[i].SetTitle(displayname.Of(desc))
 		deviceMenuItems[i].SetTooltip(desc.Kind)
 		// deviceMenuItems[i].Check()
 		deviceMenuItems[i].Show()
