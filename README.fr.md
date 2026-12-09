@@ -122,8 +122,22 @@ premier, ou fermez l'autre par son icône.
 | Application | Comment elle se connecte |
 | --- | --- |
 | [PopTracker](https://github.com/black-sliver/PopTracker) (suivi automatique) | par SNI Wi-Fi |
+| [EmoTracker](https://github.com/EmoTracker-Community/EmoTracker) (suivi automatique) | par SNI Wi-Fi, réglages ci-dessous |
 | `manage_files` et `send_file` | par SNI Wi-Fi |
 | [Tracker ALttPR Muffins](https://alttprtracker.mfns.dev/) (web, dans Chrome) | directement au Link |
+
+#### Réglages d'EmoTracker
+
+Lancez d'abord `sni.exe`, puis dans le menu de suivi automatique d'EmoTracker, choisissez :
+
+| Réglage | Valeur |
+| --- | --- |
+| Provider | **SNI** |
+| Device | **FX Pak Pro Wi-Fi** (`sd2snes.local:23074`) ; utilisez **Refresh** s'il n'apparaît pas |
+| Address Space | **SnesABus** |
+| Memory Mapping | **Auto** |
+
+Cliquez ensuite sur **Start**. **Reset System** et **Reset to Menu** (retour au menu de la sd2snes) fonctionnent à partir du même menu.
 
 ### Trackers web
 
