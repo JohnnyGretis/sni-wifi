@@ -124,7 +124,7 @@ after the console is switched off and on it comes back on its own after a short 
 | --- | --- | --- |
 | [PopTracker](https://github.com/black-sliver/PopTracker) (auto-tracking) | through SNI Wi-Fi | Start `sni.exe` first |
 | [EmoTracker](https://github.com/EmoTracker-Community/EmoTracker) (auto-tracking) | through SNI Wi-Fi | Provider **SNI**, Address Space **SnesABus**, Memory Mapping **Auto** ([details](#emotracker-settings)) |
-| [Muffins ALttPR tracker](https://alttprtracker.mfns.dev/) | straight to the Link | Web page, use **Chrome**. SNI is not needed |
+| [Muffins ALttPR tracker](https://alttprtracker.mfns.dev/) (web, in Chrome) | either way | **Host matters**, [see below](#muffins-tracker-settings) |
 | `manage_files` and `send_file` (included) | through SNI Wi-Fi | Start `sni.exe` first |
 
 These were tried on real hardware. Other applications that work with SNI should work too.
@@ -141,6 +141,18 @@ Start `sni.exe` first, then in EmoTracker's auto-tracking menu choose:
 | Memory Mapping | **Auto** |
 
 Then click **Start**. **Reset System** and **Reset to Menu** (back to the sd2snes menu) work from the same menu.
+
+### Muffins tracker settings
+
+Use **Chrome**, set **Autotracking** to **Yes** and **Port** to `23074`. The **Host** depends on how you connect:
+
+| You want | Host | SNI |
+| --- | --- | --- |
+| Through SNI Wi-Fi | `localhost` (the default) | `sni.exe` must be **running** |
+| Straight to the Link | the **IP address** shown on the console (`sd2snes.local` may work too) | not needed |
+
+An **error** status with `localhost` usually means `sni.exe` is not running. If the browser asks for access to your
+local network, allow it.
 
 ### Managing files
 
