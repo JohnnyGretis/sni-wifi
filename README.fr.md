@@ -68,7 +68,8 @@ Un tracker qui permet de choisir l'hôte peut aussi se connecter directement au 
 | Créer des dossiers, renommer, supprimer | oui | oui |
 | Lancer un jeu, reset, menu | oui | oui |
 | Écriture en mémoire pendant une partie (WRAM) | oui | oui |
-| Écriture dans la sauvegarde (SRAM) | oui | **pas encore confirmé** |
+| Écriture dans la sauvegarde (SRAM) | oui | oui |
+| Interfaces gRPC et usb2snes de SNI | oui | oui |
 | Déplacer vers un autre dossier | refusé | **impossible**, voir ci-dessous |
 
 **Déplacer des fichiers :** le Link ne permet pas de déplacer un fichier vers un autre dossier ; glisser un fichier
@@ -76,7 +77,8 @@ sur un dossier dans `manage_files` échoue donc. Glissez-le vers votre ordinateu
 dossier, et supprimez l'ancien.
 
 Matériel utilisé : sd2snes Mk.III, firmware 3.0.1, Link 1.0.0, Windows 11. La lecture des 128 Kio de WRAM a pris
-environ 0,5 s. Vos retours avec d'autres configurations sont bienvenus dans les [issues](../../issues).
+environ 0,5 s. Un fichier de 2 Mio a été envoyé à environ 600 Kio/s puis relu, identique, à environ 550 Kio/s ; la
+vitesse dépend de votre Wi-Fi. Vos retours avec d'autres configurations sont bienvenus dans les [issues](../../issues).
 
 ## Réglages
 

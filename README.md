@@ -68,14 +68,16 @@ A tracker that lets you set the host can also connect to the Link directly, with
 | Create folders, rename, remove | yes | yes |
 | Boot, reset, menu | yes | yes |
 | Memory writes during a game (WRAM) | yes | yes |
-| Save RAM writes | yes | **not confirmed yet** |
+| Save RAM writes | yes | yes |
+| SNI gRPC and usb2snes interfaces | yes | yes |
 | Move to another folder | refused | **not possible**, see below |
 
 **Moving files:** the Link does not allow moving a file to another folder, so dragging a file onto a folder in
 `manage_files` fails. Drag it to your computer, then from the computer into the folder, and delete the old one.
 
 Hardware used: sd2snes Mk.III, firmware 3.0.1, Link 1.0.0, Windows 11. Reading all 128 KiB of WRAM took about
-0.5 s. Reports from other setups are welcome in the [issues](../../issues).
+0.5 s. A 2 MiB file was sent at about 600 KiB/s and read back, identical, at about 550 KiB/s; speed depends on
+your Wi-Fi. Reports from other setups are welcome in the [issues](../../issues).
 
 ## Settings
 
