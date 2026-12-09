@@ -41,7 +41,27 @@ func (d *Device) ReadDirectory(ctx context.Context, path string) ([]devices.DirE
 	return entries, nil
 }
 
+// MakeDirectory creates a folder. The Link reports a refused MakeDir by closing the connection, and everything else
+// that shares that connection (SNI keeps one for all its clients) loses it too. Asking for a folder that already
+// exists is common (send_file asks for /.sni every time), so look first and answer here.
 func (d *Device) MakeDirectory(ctx context.Context, path string) error {
+	trimmed := strings.TrimRight(path, "/")
+	if i := strings.LastIndex(trimmed, "/"); i >= 0 && i+1 < len(trimmed) {
+		parent, name := trimmed[:i], trimmed[i+1:]
+		if parent == "" {
+			parent = "/"
+		}
+		entries, err := d.ReadDirectory(ctx, parent)
+		if err != nil {
+			return err
+		}
+		for _, e := range entries {
+			// the card is FAT: names are not case sensitive.
+			if strings.EqualFold(e.Name, name) {
+				return devices.DeviceNonFatal(fmt.Sprintf("%s: %q already exists", driverName, path), nil)
+			}
+		}
+	}
 	return d.command(ctx, "MakeDir", path)
 }
 

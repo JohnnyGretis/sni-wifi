@@ -235,8 +235,13 @@ func (f *fakeLink) serve(conn net.Conn) {
 			text(results...)
 		case "MakeDir":
 			f.mu.Lock()
+			exists := f.dirs[o[0]]
 			f.dirs[o[0]] = true
 			f.mu.Unlock()
+			if exists {
+				// like the real Link: no reply, and the connection is closed without a reason.
+				return
+			}
 		case "Remove":
 			f.mu.Lock()
 			_, ok := f.files[o[0]]
@@ -560,6 +565,38 @@ func TestRefusalIsReportedAndNextRequestWorks(t *testing.T) {
 	}
 	if _, err = dev.ReadDirectory(ctx, "/"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestMakeDirectoryThatExistsDoesNotCostTheConnection(t *testing.T) {
+	f, _, dev := testDevice(t)
+	ctx := context.Background()
+
+	if err := dev.MakeDirectory(ctx, "/.sni"); err != nil {
+		t.Fatal(err)
+	}
+	before := f.connections()
+	for _, again := range []string{"/.sni", "/.SNI", "/.sni/"} {
+		err := dev.MakeDirectory(ctx, again)
+		if err == nil || !strings.Contains(err.Error(), "already exists") || devices.IsFatal(err) {
+			t.Errorf("MakeDirectory(%q) = %v", again, err)
+		}
+	}
+	// a second request on the same connection still works:
+	if _, err := dev.ReadDirectory(ctx, "/"); err != nil {
+		t.Fatal(err)
+	}
+	if after := f.connections(); after != before {
+		t.Errorf("the connection was lost and reopened: %d connections before, %d after", before, after)
+	}
+	makes := 0
+	for _, line := range f.logged() {
+		if strings.HasPrefix(line, "MakeDir ") {
+			makes++
+		}
+	}
+	if makes != 1 {
+		t.Errorf("MakeDir was sent %d times, want 1: %q", makes, f.logged())
 	}
 }
 
