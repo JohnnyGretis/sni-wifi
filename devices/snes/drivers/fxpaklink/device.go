@@ -1,0 +1,269 @@
+package fxpaklink
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+
+	"github.com/alttpo/snes-devices/devices"
+	"github.com/alttpo/snes-devices/protos/sni"
+	"google.golang.org/grpc/codes"
+)
+
+// Device is one cartridge reached through its network link. A single websocket connection is kept open, since
+// the Link only accepts a few at a time, and requests are serialized on it.
+type Device struct {
+	hostPort string
+
+	// busy is a lock that can be abandoned when a context ends; holding its one slot grants use of c.
+	busy chan struct{}
+	c    *client
+
+	// stateMu guards the fields below, which are read without waiting for a running request.
+	stateMu sync.Mutex
+	closed  bool
+	name    string // device name as given by DeviceList
+}
+
+func newDevice(hostPort string) *Device {
+	return &Device{hostPort: hostPort, busy: make(chan struct{}, 1)}
+}
+
+// connect opens a connection and attaches to the cartridge behind it.
+func connect(ctx context.Context, hostPort string) (c *client, name string, err error) {
+	c, err = dial(ctx, hostPort)
+	if err != nil {
+		return nil, "", err
+	}
+	stop := c.watch(ctx)
+	defer stop()
+	defer func() {
+		if err != nil {
+			_ = c.Close()
+			c = nil
+		}
+	}()
+
+	// AppVersion comes first: SNI also serves this protocol, and asking it for its device list would make a
+	// host configured to point back at SNI call itself without end.
+	version, err := c.call("AppVersion")
+	if err != nil {
+		return
+	}
+	if len(version) > 0 && strings.HasPrefix(strings.ToUpper(version[0]), "SNI") {
+		err = fmt.Errorf("%s is an SNI server, not a cartridge link", hostPort)
+		return
+	}
+
+	list, err := c.call("DeviceList")
+	if err != nil {
+		return
+	}
+	if len(list) == 0 {
+		err = errNoCartridge
+		return
+	}
+	name = list[0]
+
+	if err = c.send("Name", spaceSNES, "SNI"); err != nil {
+		return
+	}
+	err = c.send("Attach", spaceSNES, name)
+	return
+}
+
+var errNoCartridge = errors.New("the link reports no cartridge")
+
+func (d *Device) lock(ctx context.Context) error {
+	select {
+	case d.busy <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (d *Device) unlock() { <-d.busy }
+
+// drop closes the current connection. The lock must be held.
+func (d *Device) drop() {
+	if d.c != nil {
+		_ = d.c.Close()
+		d.c = nil
+	}
+}
+
+func (d *Device) ensureConnected(ctx context.Context) (reused bool, err error) {
+	if d.c != nil {
+		return true, nil
+	}
+	c, name, err := connect(ctx, d.hostPort)
+	if err != nil {
+		return false, err
+	}
+	d.c = c
+
+	d.stateMu.Lock()
+	d.name = name
+	d.stateMu.Unlock()
+	return false, nil
+}
+
+// do runs one exchange with the cartridge. Set repeatable only for exchanges that change nothing: they are
+// tried again on a fresh connection when an idle one turns out to have been lost.
+func (d *Device) do(ctx context.Context, op string, repeatable bool, f func(c *client) error) error {
+	if err := d.lock(ctx); err != nil {
+		return err
+	}
+	defer d.unlock()
+
+	return d.doLocked(ctx, op, repeatable, f)
+}
+
+func (d *Device) doLocked(ctx context.Context, op string, repeatable bool, f func(c *client) error) (err error) {
+	if d.IsClosed() {
+		return devices.DeviceFatal(driverName+": device is closed", nil)
+	}
+
+	for attempt := 0; ; attempt++ {
+		var reused bool
+		reused, err = d.ensureConnected(ctx)
+		if err == nil {
+			stop := d.c.watch(ctx)
+			err = f(d.c)
+			if !stop() && err == nil {
+				// ctx ended just as the exchange completed, so the connection is being closed:
+				d.drop()
+				return nil
+			}
+		}
+		if err == nil {
+			return nil
+		}
+
+		// after any failure the state of the connection is unknown:
+		d.drop()
+
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			err = ctxErr
+		} else if repeatable && reused && attempt == 0 && !isRefusal(err) {
+			continue
+		}
+
+		return devices.DeviceFatal(fmt.Sprintf("%s: %s: %v", driverName, op, err), err)
+	}
+}
+
+// alive checks that the link still answers, without disturbing a request that is already running.
+func (d *Device) alive(ctx context.Context) (name string, ok bool) {
+	d.stateMu.Lock()
+	name, closed := d.name, d.closed
+	d.stateMu.Unlock()
+	if closed {
+		return "", false
+	}
+
+	select {
+	case d.busy <- struct{}{}:
+	default:
+		// a request is running, so the link was there a moment ago:
+		return name, name != ""
+	}
+	defer d.unlock()
+
+	if d.c == nil {
+		return "", false
+	}
+	stop := d.c.watch(ctx)
+	defer stop()
+	list, err := d.c.call("DeviceList")
+	if err != nil || len(list) == 0 {
+		d.drop()
+		return "", false
+	}
+	return list[0], true
+}
+
+func (d *Device) IsClosed() bool {
+	d.stateMu.Lock()
+	defer d.stateMu.Unlock()
+	return d.closed
+}
+
+// Close releases the connection, after any request in progress has finished.
+func (d *Device) Close() error {
+	d.stateMu.Lock()
+	d.closed = true
+	d.stateMu.Unlock()
+
+	d.busy <- struct{}{}
+	defer d.unlock()
+	d.drop()
+	return nil
+}
+
+// FetchFields implements devices.DeviceInfo.
+func (d *Device) FetchFields(ctx context.Context, fields ...sni.Field) (values []string, err error) {
+	var info []string
+	err = d.do(ctx, "info", true, func(c *client) (err error) {
+		info, err = c.call("Info")
+		return
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	// Info replies [firmware version, "SD2SNES", running ROM, flags...]
+	at := func(i int) string {
+		if i < len(info) {
+			return info[i]
+		}
+		return ""
+	}
+
+	d.stateMu.Lock()
+	model := strings.TrimSpace(strings.TrimPrefix(d.name, "SD2SNES"))
+	d.stateMu.Unlock()
+	if model == "" {
+		model = at(1)
+	}
+
+	values = make([]string, 0, len(fields))
+	for _, field := range fields {
+		switch field {
+		case sni.Field_DeviceName:
+			values = append(values, model)
+		case sni.Field_DeviceVersion:
+			values = append(values, at(0))
+		case sni.Field_RomFileName:
+			values = append(values, at(2))
+		default:
+			values = append(values, "")
+		}
+	}
+	return values, nil
+}
+
+// command runs a command that has no reply and waits for the cartridge to accept it.
+func (d *Device) command(ctx context.Context, opcode string, operands ...string) error {
+	return d.do(ctx, opcode, false, func(c *client) error {
+		if err := c.send(opcode, spaceSNES, operands...); err != nil {
+			return err
+		}
+		return c.sync()
+	})
+}
+
+func (d *Device) ResetSystem(ctx context.Context) error { return d.command(ctx, "Reset") }
+
+func (d *Device) ResetToMenu(ctx context.Context) error { return d.command(ctx, "Menu") }
+
+func (d *Device) PauseUnpause(context.Context, bool) (bool, error) {
+	return false, devices.WithCode(codes.Unimplemented, errors.New(driverName+": pause is not supported"))
+}
+
+func (d *Device) PauseToggle(context.Context) error {
+	return devices.WithCode(codes.Unimplemented, errors.New(driverName+": pause is not supported"))
+}

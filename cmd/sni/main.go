@@ -16,6 +16,7 @@ import (
 	"sni/cmd/sni/config"
 	"sni/cmd/sni/logging"
 	"sni/cmd/sni/tray"
+	"sni/devices/snes/drivers/fxpaklink"
 	"sni/devices/snes/drivers/proxy"
 	"sni/services/grpcimpl"
 	"sni/services/usb2snes"
@@ -91,6 +92,7 @@ func main() {
 
 	// explicitly initialize all the drivers:
 	fxpakpro.DriverInit()
+	fxpaklink.DriverInit()
 	emunwa.DriverInit()
 	luabridge.DriverInit()
 	retroarch.DriverInit()

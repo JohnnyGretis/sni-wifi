@@ -1,0 +1,621 @@
+package fxpaklink
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"net"
+	"net/url"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/alttpo/snes-devices/devices"
+	"github.com/alttpo/snes-devices/protos/sni"
+	"github.com/gobwas/ws"
+	"github.com/gobwas/ws/wsutil"
+)
+
+// fakeLink imitates the usb2snes server of a Wi-Fi link: replies as documented, errors reported only by
+// closing the connection with a reason.
+type fakeLink struct {
+	t  *testing.T
+	ln net.Listener
+
+	mu         sync.Mutex
+	appVersion string
+	snes, cmd  map[uint32]byte
+	files      map[string][]byte
+	dirs       map[string]bool
+	log        []string
+	conns      []net.Conn
+	runExec    bool // whether the "console" runs code placed at $2C00
+	execRuns   int
+}
+
+func newFakeLink(t *testing.T) *fakeLink {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeLink{
+		t: t, ln: ln, appVersion: "sd2snes-link 1.0.0",
+		snes: map[uint32]byte{}, cmd: map[uint32]byte{},
+		files: map[string][]byte{}, dirs: map[string]bool{"/": true},
+		runExec: true,
+	}
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go f.serve(conn)
+		}
+	}()
+	t.Cleanup(func() { _ = ln.Close(); f.dropAll() })
+	return f
+}
+
+func (f *fakeLink) host() string { return f.ln.Addr().String() }
+
+func (f *fakeLink) dropAll() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, c := range f.conns {
+		_ = c.Close()
+	}
+	f.conns = nil
+}
+
+func (f *fakeLink) logged() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.log)
+}
+
+func (f *fakeLink) connections() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.conns)
+}
+
+func (f *fakeLink) serve(conn net.Conn) {
+	defer conn.Close()
+	if _, err := ws.Upgrade(conn); err != nil {
+		return
+	}
+	f.mu.Lock()
+	f.conns = append(f.conns, conn)
+	f.mu.Unlock()
+
+	text := func(results ...string) {
+		if results == nil {
+			results = []string{}
+		}
+		b, _ := json.Marshal(reply{Results: results})
+		_ = wsutil.WriteServerMessage(conn, ws.OpText, b)
+	}
+	binary := func(p []byte) {
+		for len(p) > 0 {
+			n := min(len(p), 4096)
+			_ = wsutil.WriteServerMessage(conn, ws.OpBinary, p[:n])
+			p = p[n:]
+		}
+	}
+	refuse := func(reason string) {
+		_ = ws.WriteFrame(conn, ws.NewCloseFrame(ws.NewCloseFrameBody(ws.StatusInternalServerError, reason)))
+		// close gracefully: take what the client still sends until it hangs up.
+		_ = conn.SetReadDeadline(time.Now().Add(time.Second))
+		_, _ = io.Copy(io.Discard, conn)
+	}
+	receive := func(size int) ([]byte, bool) {
+		var data []byte
+		for len(data) < size {
+			p, op, err := wsutil.ReadClientData(conn)
+			if err != nil || op != ws.OpBinary {
+				return nil, false
+			}
+			data = append(data, p...)
+		}
+		return data, len(data) == size
+	}
+
+	attached := false
+	for {
+		p, op, err := wsutil.ReadClientData(conn)
+		if err != nil || op != ws.OpText {
+			return
+		}
+		var req request
+		if err = json.Unmarshal(p, &req); err != nil {
+			return
+		}
+
+		f.mu.Lock()
+		f.log = append(f.log, req.Opcode+" "+req.Space+" "+strings.Join(req.Operands, " "))
+		appVersion := f.appVersion
+		f.mu.Unlock()
+
+		o := req.Operands
+		num := func(i int) uint32 {
+			v, err := strconv.ParseUint(o[i], 16, 32)
+			if err != nil {
+				f.t.Errorf("bad hex operand %q", o[i])
+			}
+			return uint32(v)
+		}
+
+		switch req.Opcode {
+		case "AppVersion":
+			text(appVersion)
+		case "DeviceList":
+			text("SD2SNES sd2snes Mk.III")
+		case "Name":
+		case "Attach":
+			attached = true
+		case "Info":
+			text("3.0", "SD2SNES", "/games/test.sfc", "FEAT_MSU1")
+		case "GetAddress", "PutAddress":
+			if !attached {
+				refuse("not attached")
+				return
+			}
+			var total int
+			for i := 0; i < len(o); i += 2 {
+				total += int(num(i + 1))
+			}
+			var data []byte
+			if req.Opcode == "PutAddress" {
+				var ok bool
+				if data, ok = receive(total); !ok {
+					return
+				}
+			}
+			f.mu.Lock()
+			mem := f.snes
+			if req.Space == spaceCMD {
+				mem = f.cmd
+			}
+			var out []byte
+			k := 0
+			for i := 0; i < len(o); i += 2 {
+				for a := num(i); a < num(i)+num(i+1); a++ {
+					if req.Opcode == "PutAddress" {
+						mem[a] = data[k]
+						k++
+					} else {
+						out = append(out, mem[a])
+					}
+				}
+			}
+			// the "console" runs the routine and frees the buffer:
+			if req.Opcode == "PutAddress" && req.Space == spaceCMD && num(0) == execBuffer && f.runExec {
+				f.execRuns++
+				f.cmd[execBuffer] = 0
+			}
+			f.mu.Unlock()
+			if req.Opcode == "GetAddress" {
+				binary(out)
+			}
+		case "List":
+			f.mu.Lock()
+			ok := f.dirs[o[0]]
+			prefix := strings.TrimSuffix(o[0], "/") + "/"
+			var results []string
+			var names []string
+			for name := range f.files {
+				names = append(names, name)
+			}
+			for name := range f.dirs {
+				names = append(names, name)
+			}
+			sort.Strings(names)
+			for _, name := range names {
+				rest, found := strings.CutPrefix(name, prefix)
+				if !found || rest == "" || strings.Contains(rest, "/") {
+					continue
+				}
+				kind := "1"
+				if f.dirs[name] {
+					kind = "0"
+				}
+				results = append(results, kind, rest)
+			}
+			f.mu.Unlock()
+			if !ok {
+				refuse("no such directory")
+				return
+			}
+			text(results...)
+		case "MakeDir":
+			f.mu.Lock()
+			f.dirs[o[0]] = true
+			f.mu.Unlock()
+		case "Remove":
+			f.mu.Lock()
+			_, ok := f.files[o[0]]
+			delete(f.files, o[0])
+			f.mu.Unlock()
+			if !ok {
+				refuse("no such file")
+				return
+			}
+		case "Rename":
+			f.mu.Lock()
+			data, ok := f.files[o[0]]
+			delete(f.files, o[0])
+			f.files[o[0][:strings.LastIndex(o[0], "/")+1]+o[1]] = data
+			f.mu.Unlock()
+			if !ok {
+				refuse("no such file")
+				return
+			}
+		case "PutFile":
+			data, ok := receive(int(num(1)))
+			if !ok {
+				return
+			}
+			f.mu.Lock()
+			f.files[o[0]] = data
+			f.mu.Unlock()
+		case "GetFile":
+			f.mu.Lock()
+			data, ok := f.files[o[0]]
+			f.mu.Unlock()
+			if !ok {
+				refuse("no such file")
+				return
+			}
+			text(strconv.FormatUint(uint64(len(data)), 16))
+			binary(data)
+		case "Boot", "Menu", "Reset":
+		default:
+			refuse("unsupported opcode")
+			return
+		}
+	}
+}
+
+func testDevice(t *testing.T) (*fakeLink, *Driver, devices.AutoCloseableDevice) {
+	f := newFakeLink(t)
+	d := newDriver([]string{f.host()})
+	t.Cleanup(d.DisconnectAll)
+	return f, d, d.Device(&url.URL{Scheme: driverName, Host: f.host()})
+}
+
+func pak(address uint32) devices.AddressTuple {
+	return devices.AddressTuple{Address: address, AddressSpace: sni.AddressSpace_FxPakPro}
+}
+
+func pattern(n int) []byte {
+	p := make([]byte, n)
+	for i := range p {
+		p[i] = byte(i*7 + i>>8)
+	}
+	return p
+}
+
+func TestDetect(t *testing.T) {
+	f, d, _ := testDevice(t)
+
+	devs, err := d.Detect()
+	if err != nil || len(devs) != 1 {
+		t.Fatalf("Detect() = %v, %v", devs, err)
+	}
+	if got, want := devs[0].Uri.String(), "fxpaklink://"+f.host(); got != want {
+		t.Errorf("uri = %q, want %q", got, want)
+	}
+	parsed, err := url.Parse(devs[0].Uri.String())
+	if err != nil || parsed.Host != f.host() {
+		t.Errorf("uri does not round trip: %v %v", parsed, err)
+	}
+}
+
+func TestDetectRejectsSNIWithoutAskingForItsDevices(t *testing.T) {
+	f, d, _ := testDevice(t)
+	f.appVersion = "SNI-v0.0.99"
+
+	devs, err := d.Detect()
+	if err != nil || len(devs) != 0 {
+		t.Fatalf("Detect() = %v, %v", devs, err)
+	}
+	for _, line := range f.logged() {
+		if strings.HasPrefix(line, "DeviceList") {
+			t.Fatal("DeviceList was sent to an SNI server")
+		}
+	}
+}
+
+func TestDetectReusesOpenConnection(t *testing.T) {
+	f, d, dev := testDevice(t)
+	if _, err := dev.FetchFields(context.Background(), sni.Field_DeviceName); err != nil {
+		t.Fatal(err)
+	}
+	devs, err := d.Detect()
+	if err != nil || len(devs) != 1 {
+		t.Fatalf("Detect() = %v, %v", devs, err)
+	}
+	if n := f.connections(); n != 1 {
+		t.Errorf("%d connections, want 1", n)
+	}
+}
+
+func TestDetectAbsentLink(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := ln.Addr().String()
+	_ = ln.Close()
+
+	devs, err := newDriver([]string{host}).Detect()
+	if err != nil || len(devs) != 0 {
+		t.Fatalf("Detect() = %v, %v", devs, err)
+	}
+}
+
+func TestDetectDoesNotBlockOnASlowLink(t *testing.T) {
+	// a server that accepts connections but never completes the handshake:
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+
+	oldFirst, oldProbe := firstWait, probeTimeout
+	firstWait, probeTimeout = 100*time.Millisecond, 500*time.Millisecond
+	defer func() { firstWait, probeTimeout = oldFirst, oldProbe }()
+
+	d := newDriver([]string{ln.Addr().String()})
+	start := time.Now()
+	devs, err := d.Detect()
+	if err != nil || len(devs) != 0 || time.Since(start) > 400*time.Millisecond {
+		t.Fatalf("Detect() = %v, %v after %v", devs, err, time.Since(start))
+	}
+	// let the background probe finish before the timeouts are restored:
+	time.Sleep(600 * time.Millisecond)
+}
+
+func TestFetchFields(t *testing.T) {
+	_, _, dev := testDevice(t)
+	got, err := dev.FetchFields(context.Background(), sni.Field_DeviceName, sni.Field_DeviceVersion, sni.Field_RomFileName)
+	want := []string{"sd2snes Mk.III", "3.0", "/games/test.sfc"}
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatalf("FetchFields() = %q, %v; want %q", got, err, want)
+	}
+}
+
+func TestReadManyRangesAcrossSpaces(t *testing.T) {
+	f, _, dev := testDevice(t)
+	big := pattern(10000)
+	for i, b := range big {
+		f.snes[uint32(0xF50000+i)] = b
+	}
+	f.cmd[0x2C00] = 0x42
+
+	reads := []devices.MemoryReadRequest{
+		{RequestAddress: pak(0xF50000), Size: len(big)},
+		{RequestAddress: pak(0x01002C00), Size: 1},
+		{RequestAddress: pak(0xF50000), Size: 0},
+	}
+	for i := 0; i < 12; i++ {
+		reads = append(reads, devices.MemoryReadRequest{RequestAddress: pak(uint32(0xF50000 + i*100)), Size: 3})
+	}
+	rsp, err := dev.MultiReadMemory(context.Background(), reads...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(rsp[0].Data, big) {
+		t.Error("large read differs")
+	}
+	if rsp[1].Data[0] != 0x42 {
+		t.Errorf("CMD read = %x", rsp[1].Data)
+	}
+	for i := 0; i < 12; i++ {
+		if !bytes.Equal(rsp[3+i].Data, big[i*100:i*100+3]) {
+			t.Errorf("range %d = %x", i, rsp[3+i].Data)
+		}
+	}
+}
+
+func TestReadFromSnesABus(t *testing.T) {
+	f, _, dev := testDevice(t)
+	f.snes[0xF5F340] = 9
+
+	rsp, err := dev.MultiReadMemory(context.Background(), devices.MemoryReadRequest{
+		RequestAddress: devices.AddressTuple{
+			Address: 0x7EF340, AddressSpace: sni.AddressSpace_SnesABus, MemoryMapping: sni.MemoryMapping_LoROM,
+		},
+		Size: 1,
+	})
+	if err != nil || rsp[0].Data[0] != 9 || rsp[0].DeviceAddress.Address != 0xF5F340 {
+		t.Fatalf("read = %+v, %v", rsp, err)
+	}
+}
+
+func TestWriteSaveRAM(t *testing.T) {
+	f, _, dev := testDevice(t)
+	data := pattern(3000)
+
+	if _, err := dev.MultiWriteMemory(context.Background(), devices.MemoryWriteRequest{
+		RequestAddress: pak(0xE00000), Data: data,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i, b := range data {
+		if f.snes[uint32(0xE00000+i)] != b {
+			t.Fatalf("byte %d differs", i)
+		}
+	}
+	for _, line := range f.log {
+		if strings.HasPrefix(line, "PutAddress") && len(strings.Fields(line)) > 2+2*maxRanges {
+			t.Errorf("too many ranges in one request: %s", line)
+		}
+	}
+}
+
+func TestWriteWRAMRunsCodeInsteadOfWritingTheCopy(t *testing.T) {
+	f, _, dev := testDevice(t)
+
+	if _, err := dev.MultiWriteMemory(context.Background(), devices.MemoryWriteRequest{
+		RequestAddress: pak(0xF50000), Data: pattern(1200),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.execRuns < 3 {
+		t.Errorf("1200 bytes should need at least 3 routines, got %d", f.execRuns)
+	}
+	if len(f.snes) != 0 {
+		t.Error("the read-only WRAM copy was written to")
+	}
+}
+
+func TestWriteWRAMNotExecuted(t *testing.T) {
+	f, _, dev := testDevice(t)
+	f.runExec = false
+	old := execTimeout
+	execTimeout = 50 * time.Millisecond
+	defer func() { execTimeout = old }()
+
+	_, err := dev.MultiWriteMemory(context.Background(), devices.MemoryWriteRequest{
+		RequestAddress: pak(0xF50000), Data: []byte{1},
+	})
+	if err == nil {
+		t.Fatal("expected an error when the console does not run the code")
+	}
+	if devices.IsFatal(err) {
+		t.Errorf("the connection should be kept: %v", err)
+	}
+}
+
+func TestFiles(t *testing.T) {
+	_, _, dev := testDevice(t)
+	ctx := context.Background()
+	data := pattern(100_000)
+
+	if err := dev.MakeDirectory(ctx, "/test"); err != nil {
+		t.Fatal(err)
+	}
+	var progressed uint32
+	n, err := dev.PutFile(ctx, "/test/a.sfc", uint32(len(data)), bytes.NewReader(data),
+		func(current, total uint32) { progressed = current })
+	if err != nil || n != uint32(len(data)) || progressed != n {
+		t.Fatalf("PutFile() = %d, %v (progress %d)", n, err, progressed)
+	}
+	if err := dev.RenameFile(ctx, "/test/a.sfc", "b.sfc"); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := dev.ReadDirectory(ctx, "/test")
+	want := []devices.DirEntry{{Name: "b.sfc", Type: sni.DirEntryType_File}}
+	if err != nil || !slices.Equal(entries, want) {
+		t.Fatalf("ReadDirectory() = %v, %v", entries, err)
+	}
+	root, err := dev.ReadDirectory(ctx, "")
+	if err != nil || len(root) != 1 || root[0].Type != sni.DirEntryType_Directory {
+		t.Fatalf("ReadDirectory(root) = %v, %v", root, err)
+	}
+
+	var got bytes.Buffer
+	var announced uint32
+	size, err := dev.GetFile(ctx, "/test/b.sfc", &got, func(s uint32) { announced = s }, nil)
+	if err != nil || size != uint32(len(data)) || announced != size || !bytes.Equal(got.Bytes(), data) {
+		t.Fatalf("GetFile() = %d (announced %d), %v", size, announced, err)
+	}
+
+	for _, command := range []func() error{
+		func() error { return dev.BootFile(ctx, "/test/b.sfc") },
+		func() error { return dev.ResetSystem(ctx) },
+		func() error { return dev.ResetToMenu(ctx) },
+		func() error { return dev.RemoveFile(ctx, "/test/b.sfc") },
+	} {
+		if err := command(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestRefusalIsReportedAndNextRequestWorks(t *testing.T) {
+	_, _, dev := testDevice(t)
+	ctx := context.Background()
+
+	// Remove has no reply, so the failure must still be noticed:
+	err := dev.RemoveFile(ctx, "/missing")
+	if err == nil || !strings.Contains(err.Error(), "no such file") {
+		t.Fatalf("RemoveFile() = %v", err)
+	}
+	if _, err = dev.ReadDirectory(ctx, "/missing"); err == nil {
+		t.Fatal("expected an error")
+	}
+	if _, err = dev.ReadDirectory(ctx, "/"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestShortSourceFails(t *testing.T) {
+	_, _, dev := testDevice(t)
+	_, err := dev.PutFile(context.Background(), "/a", 5000, io.LimitReader(bytes.NewReader(pattern(5000)), 100), nil)
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+}
+
+func TestReadRecoversFromLostConnection(t *testing.T) {
+	f, _, dev := testDevice(t)
+	read := devices.MemoryReadRequest{RequestAddress: pak(0xF50000), Size: 4}
+
+	if _, err := dev.MultiReadMemory(context.Background(), read); err != nil {
+		t.Fatal(err)
+	}
+	f.dropAll()
+	if _, err := dev.MultiReadMemory(context.Background(), read); err != nil {
+		t.Fatalf("read after the link dropped: %v", err)
+	}
+}
+
+func TestContextEndsAStuckRequest(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		_, _ = ws.Upgrade(conn)
+		time.Sleep(5 * time.Second)
+	}()
+
+	d := newDriver([]string{ln.Addr().String()})
+	dev := d.Device(&url.URL{Scheme: driverName, Host: ln.Addr().String()})
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+
+	start := time.Now()
+	_, err = dev.FetchFields(ctx, sni.Field_DeviceName)
+	if err == nil || time.Since(start) > 2*time.Second {
+		t.Fatalf("err = %v after %v", err, time.Since(start))
+	}
+}
+
+func TestParseHosts(t *testing.T) {
+	got := parseHosts(" sd2snes.local , ws://192.168.0.5:8080/,, 192.168.0.5:8080, fe80::1")
+	want := []string{"sd2snes.local:23074", "192.168.0.5:8080", "[fe80::1]:23074"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("parseHosts() = %q, want %q", got, want)
+	}
+}

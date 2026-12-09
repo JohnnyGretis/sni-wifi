@@ -72,6 +72,10 @@ var (
 		// succeed, so this isolates the timing from the logging.
 		"fxpakpro_chunk_delay": "0s",
 
+		// FX Pak Pro / SD2SNES over Wi-Fi: comma separated host or host:port list of usb2snes links
+		"fxpaklink_disable": false,
+		"fxpaklink_hosts":   "sd2snes.local:23074",
+
 		"retroarch_disable":    false,
 		"retroarch_hosts":      "localhost:55355",
 		"retroarch_detect_log": false,
