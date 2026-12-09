@@ -4,7 +4,7 @@
 
 Ceci est une version dérivée (fork) non officielle de [SNI (Super Nintendo Interface)](https://github.com/alttpo/sni)
 qui ajoute une chose : rejoindre une **FX Pak Pro / SD2SNES par votre réseau local**, au moyen d'un
-[sd2snes+ Link](https://sd2snes.ludufre.com/link/) sur ESP32-S3.
+[sd2snes+ Link](https://sd2snes.ludufre.com/link/?lang=fr) sur ESP32-S3.
 
 Les applications qui fonctionnent déjà avec SNI continuent de fonctionner telles quelles.
 
@@ -27,25 +27,54 @@ apparaît comme « FX Pak Pro USB (COM…) ». Aucun réglage à changer.
 | | |
 | --- | --- |
 | Cartouche | FX Pak Pro ou SD2SNES avec le [firmware sd2snes+](https://github.com/ludufre/sd2snes) 3.0 ou plus récent |
-| Lien Wi-Fi | Carte ESP32-S3 N16R8 programmée comme [sd2snes+ Link](https://sd2snes.ludufre.com/link/) |
+| Lien Wi-Fi | Carte ESP32-S3 N16R8 programmée comme [sd2snes+ Link](https://sd2snes.ludufre.com/link/?lang=fr) |
 | Ordinateur | Windows (téléchargement fourni). Autres systèmes : [compiler soi-même](BUILD.md), non testé |
 
-## D'abord : mettre votre Wi-Fi dans le Link (une seule fois)
+## Préparer la cartouche et le Link (une seule fois)
 
 > [!IMPORTANT]
 > SNI ne demande jamais votre Wi-Fi. Le nom du réseau et le mot de passe s'entrent **dans le Link (la carte
 > ESP32-S3)**, à partir de la console. Tant que ce n'est pas fait, SNI ne peut pas trouver la cartouche en Wi-Fi.
 
-1. **Programmez la carte** avec son [installateur web](https://sd2snes.ludufre.com/link/install/), dans Chrome, Edge
-   ou Opera. Branchez la carte à l'ordinateur par son port **COM** (ou UART).
-2. **Branchez-la :**
-   - le port **USB** (OTG) de la carte au **port USB de la cartouche** ;
-   - le port **COM** (UART) de la carte à un **chargeur USB 5 V** (1 A recommandé).
-3. Allumez la console. Au menu sd2snes+, appuyez sur **X**, puis ouvrez **Link** → **Wi-Fi**.
-4. Lancez la recherche des réseaux, choisissez le vôtre et tapez le mot de passe avec le clavier à l'écran.
-5. Attendez quelques secondes : l'écran affiche le réseau, l'**adresse IP** et le signal.
+Voici un résumé des guides officiels sd2snes+ de [ludufre](https://github.com/ludufre/sd2snes).
+**Suivez-les si quelque chose diffère :** [firmware](https://sd2snes.ludufre.com/?lang=fr#comecar) ·
+[installation du Link, avec photos](https://sd2snes.ludufre.com/link/install/?lang=fr).
 
-Bon à savoir :
+### 1. Le firmware sd2snes+ sur la carte SD (3.0 ou plus récent)
+
+1. Faites une copie de sauvegarde de votre carte SD.
+2. Téléchargez le paquet complet sur le [site sd2snes+](https://sd2snes.ludufre.com/?lang=fr#downloads).
+3. Copiez **tout** le contenu du zip à la racine de la carte SD, en remplaçant les fichiers si on vous le demande.
+   Selon le site, vos ROM et vos sauvegardes restent.
+4. Remettez la carte et allumez la console.
+
+Certains jeux à puce spéciale demandent aussi des fichiers BIOS que vous fournissez vous-même : voir le site.
+
+### 2. Programmer la carte ESP32-S3
+
+Il vous faut une carte **ESP32-S3 N16R8** à deux ports USB-C, un chargeur USB 5 V (1 A recommandé) avec son câble,
+et un câble de la carte à la cartouche (USB-C vers micro-USB sur la photo officielle). Rien à souder.
+
+1. Sur un ordinateur, ouvrez l'[installateur](https://sd2snes.ludufre.com/link/install/?lang=fr) dans Chrome, Edge ou
+   Opera et cliquez sur **Connecter et flasher**.
+2. Branchez la carte à l'ordinateur par son port **COM** (ou UART) et choisissez le nouveau port qui apparaît.
+3. Choisissez **Install sd2snes+ Link**. Sur une carte neuve, cochez **Erase device**. Cliquez sur **Install** et
+   attendez.
+
+Aucun nouveau port ? Essayez un autre câble (certains ne font que charger) ou installez le pilote USB de la carte. Si
+la connexion échoue, maintenez **BOOT**, appuyez puis relâchez **RST**, relâchez **BOOT** et réessayez.
+
+### 3. Brancher
+
+* Le port **USB** (OTG) de la carte va au **port USB de la cartouche**.
+* Le port **COM** (UART) de la carte va au **chargeur 5 V** : c'est ce qui alimente le Link.
+
+### 4. Mettre votre Wi-Fi dans le Link
+
+1. Allumez la console. Au menu sd2snes+, appuyez sur **X** et ouvrez **Menu principal › Link › Wi-Fi**.
+2. Choisissez **Chercher des réseaux** et sélectionnez le vôtre.
+3. Tapez le mot de passe avec le clavier à l'écran et validez.
+4. En quelques secondes, l'écran affiche le réseau, l'**adresse IP** et le signal.
 
 * L'ESP32-S3 se connecte seulement au Wi-Fi **2,4 GHz**, pas au 5 GHz.
 * Votre ordinateur doit être sur le **même réseau de la maison** que le Link. Les réseaux « invité » le bloquent
@@ -53,11 +82,11 @@ Bon à savoir :
 * Si le Link ne connaît aucun réseau, après environ 30 s il en crée un, nommé `sd2snes-XXXX`. Connectez-y un
   téléphone et ouvrez `http://192.168.4.1` pour configurer votre Wi-Fi.
 
-Les [instructions du Link](https://sd2snes.ludufre.com/link/install/) font foi si quelque chose diffère.
+Le menu de la console peut être en français : option **Language** dans le menu.
 
 ## Démarrage rapide
 
-1. Installez le Link et son Wi-Fi (ci-dessus).
+1. Préparez la cartouche, le Link et son Wi-Fi (ci-dessus).
 2. Téléchargez le zip sur la [page Releases](../../releases) et décompressez-le.
 3. Fermez tout autre SNI ou QUsb2Snes.
 4. Lancez `sni.exe`. Une icône apparaît près de l'horloge, et la cartouche s'affiche sous
