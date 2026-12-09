@@ -120,6 +120,20 @@ after the console is switched off and on it comes back on its own after a short 
 
 ## Applications
 
+### Two ways: with SNI or without
+
+| | **With SNI Wi-Fi** | **Without SNI** |
+| --- | --- | --- |
+| How | The application talks to `sni.exe` on your PC, which talks to the Link | The application talks straight to the Link |
+| Start `sni.exe`? | **Yes**, first | No |
+| Works with | PopTracker, EmoTracker, `manage_files`, `send_file`, Muffins | Web trackers that let you set the host, such as Muffins |
+| Host to enter, if asked | `localhost` | The IP address shown on the console |
+
+Without SNI, a web page served over `https://` can reach the Link only in Chrome or Edge, after you allow access to
+the local network.
+
+### Applications tried
+
 | Application | Connects | Setup |
 | --- | --- | --- |
 | [PopTracker](https://github.com/black-sliver/PopTracker) (auto-tracking) | through SNI Wi-Fi | Start `sni.exe` first |
@@ -166,11 +180,6 @@ SNI releases do. Start `sni.exe` first, and leave the console **on the menu** du
 the folder, and delete the old one.
 
 See `snfm_user_manual.md` in the download.
-
-### Web trackers
-
-A tracker that lets you set the host can also connect to the Link directly, without SNI. A page served over
-`https://` can do that only in Chrome or Edge, after you allow access to the local network.
 
 ## Troubleshooting
 

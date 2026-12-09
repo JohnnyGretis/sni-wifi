@@ -126,6 +126,20 @@ secondes, et après avoir éteint et rallumé la console, elle revient toute seu
 
 ## Applications
 
+### Deux façons : avec ou sans SNI
+
+| | **Avec SNI Wi-Fi** | **Sans SNI** |
+| --- | --- | --- |
+| Comment | L'application parle à `sni.exe` sur votre PC, qui parle au Link | L'application parle directement au Link |
+| Lancer `sni.exe` ? | **Oui**, en premier | Non |
+| Fonctionne avec | PopTracker, EmoTracker, `manage_files`, `send_file`, Muffins | Les trackers web qui permettent de choisir l'hôte, comme Muffins |
+| Host à entrer, si demandé | `localhost` | L'adresse IP affichée sur la console |
+
+Sans SNI, une page web en `https://` ne peut rejoindre le Link que dans Chrome ou Edge, après avoir autorisé l'accès
+au réseau local.
+
+### Applications essayées
+
 | Application | Connexion | Réglage |
 | --- | --- | --- |
 | [PopTracker](https://github.com/black-sliver/PopTracker) (suivi automatique) | par SNI Wi-Fi | Lancer `sni.exe` d'abord |
@@ -175,11 +189,6 @@ versions officielles de SNI. Lancez d'abord `sni.exe`, et laissez la console **a
 ordinateur, puis de l'ordinateur dans le dossier, et supprimez l'ancien.
 
 Voir `snfm_user_manual.md` dans le téléchargement.
-
-### Trackers web
-
-Un tracker qui permet de choisir l'hôte peut aussi se connecter directement au Link, sans SNI. Une page en
-`https://` ne le peut que dans Chrome ou Edge, après avoir autorisé l'accès au réseau local.
 
 ## Dépannage
 
