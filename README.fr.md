@@ -138,6 +138,25 @@ secondes, et après avoir éteint et rallumé la console, elle revient toute seu
 Sans SNI, une page web en `https://` ne peut rejoindre le Link que dans Chrome ou Edge, après avoir autorisé l'accès
 au réseau local.
 
+### Sans SNI, pas à pas
+
+Rien à télécharger sur le PC. Exemple avec le tracker web Muffins :
+
+1. Préparez le Link et son Wi-Fi ([une seule fois](#préparer-la-cartouche-et-le-link-une-seule-fois)), puis allumez
+   la console.
+2. Notez l'**adresse IP** du Link : au menu sd2snes+, appuyez sur **X** et ouvrez **Menu principal › Link › Wi-Fi**.
+3. Lancez votre jeu.
+4. Dans **Chrome**, ouvrez le [tracker Muffins](https://alttprtracker.mfns.dev/).
+5. Mettez **Autotracking** à **Yes**, **Host** à l'adresse IP de l'étape 2 (au lieu de `localhost`) et **Port** à
+   `23074`.
+6. Cliquez sur **Launch Tracker**. Si Chrome demande l'accès à votre réseau local, cliquez sur **Autoriser**.
+
+Le tracker indique alors qu'il est connecté à la SD2SNES, et devrait cocher vos objets à mesure que vous les trouvez.
+
+* **Statut d'erreur ?** Vérifiez l'adresse IP, et que le PC est sur le même réseau que le Link. Firefox bloque ce genre
+  de connexion : utilisez Chrome.
+* L'adresse IP peut changer. Dans votre routeur, vous pouvez la réserver pour le Link afin qu'elle reste la même.
+
 ### Applications essayées
 
 | Application | Connexion | Réglage |

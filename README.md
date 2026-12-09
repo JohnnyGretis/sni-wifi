@@ -132,6 +132,24 @@ after the console is switched off and on it comes back on its own after a short 
 Without SNI, a web page served over `https://` can reach the Link only in Chrome or Edge, after you allow access to
 the local network.
 
+### Without SNI, step by step
+
+Nothing to download on the PC. Example with the Muffins web tracker:
+
+1. Set up the Link and its Wi-Fi ([once](#setting-up-the-cartridge-and-the-link-once)), then turn the console on.
+2. Note the Link's **IP address**: in the sd2snes+ menu, press **X** and open **Main menu › Link › Wi-Fi**.
+3. Start your game.
+4. In **Chrome**, open the [Muffins tracker](https://alttprtracker.mfns.dev/).
+5. Set **Autotracking** to **Yes**, **Host** to the IP address from step 2 (instead of `localhost`), and **Port** to
+   `23074`.
+6. Click **Launch Tracker**. If Chrome asks for access to your local network, click **Allow**.
+
+The tracker then says it is connected to the SD2SNES, and should check your items as you find them.
+
+* **Error status?** Check the IP address, and that the PC is on the same network as the Link. Firefox blocks this kind
+  of connection: use Chrome.
+* The IP address can change. In your router, you can reserve it for the Link so that it stays the same.
+
 ### Applications tried
 
 | Application | Connects | Setup |
