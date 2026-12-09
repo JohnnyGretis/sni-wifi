@@ -126,12 +126,12 @@ secondes, et après avoir éteint et rallumé la console, elle revient toute seu
 
 ## Applications
 
-| Application | Comment elle se connecte |
-| --- | --- |
-| [PopTracker](https://github.com/black-sliver/PopTracker) (suivi automatique) | par SNI Wi-Fi |
-| [EmoTracker](https://github.com/EmoTracker-Community/EmoTracker) (suivi automatique) | par SNI Wi-Fi, [réglages ci-dessous](#réglages-demotracker) |
-| `manage_files` et `send_file` (inclus) | par SNI Wi-Fi |
-| [Tracker ALttPR Muffins](https://alttprtracker.mfns.dev/) (web, dans Chrome) | directement au Link |
+| Application | Connexion | Réglage |
+| --- | --- | --- |
+| [PopTracker](https://github.com/black-sliver/PopTracker) (suivi automatique) | par SNI Wi-Fi | Lancer `sni.exe` d'abord |
+| [EmoTracker](https://github.com/EmoTracker-Community/EmoTracker) (suivi automatique) | par SNI Wi-Fi | Provider **SNI**, Address Space **SnesABus**, Memory Mapping **Auto** ([détails](#réglages-demotracker)) |
+| [Tracker ALttPR Muffins](https://alttprtracker.mfns.dev/) | directement au Link | Page web, utiliser **Chrome**. SNI n'est pas nécessaire |
+| `manage_files` et `send_file` (inclus) | par SNI Wi-Fi | Lancer `sni.exe` d'abord |
 
 Ces applications ont été essayées sur du vrai matériel. Les autres applications compatibles avec SNI devraient
 fonctionner aussi.

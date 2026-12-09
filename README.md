@@ -120,12 +120,12 @@ after the console is switched off and on it comes back on its own after a short 
 
 ## Applications
 
-| Application | How it connects |
-| --- | --- |
-| [PopTracker](https://github.com/black-sliver/PopTracker) (auto-tracking) | through SNI Wi-Fi |
-| [EmoTracker](https://github.com/EmoTracker-Community/EmoTracker) (auto-tracking) | through SNI Wi-Fi, [settings below](#emotracker-settings) |
-| `manage_files` and `send_file` (included) | through SNI Wi-Fi |
-| [Muffins ALttPR tracker](https://alttprtracker.mfns.dev/) (web, in Chrome) | straight to the Link |
+| Application | Connects | Setup |
+| --- | --- | --- |
+| [PopTracker](https://github.com/black-sliver/PopTracker) (auto-tracking) | through SNI Wi-Fi | Start `sni.exe` first |
+| [EmoTracker](https://github.com/EmoTracker-Community/EmoTracker) (auto-tracking) | through SNI Wi-Fi | Provider **SNI**, Address Space **SnesABus**, Memory Mapping **Auto** ([details](#emotracker-settings)) |
+| [Muffins ALttPR tracker](https://alttprtracker.mfns.dev/) | straight to the Link | Web page, use **Chrome**. SNI is not needed |
+| `manage_files` and `send_file` (included) | through SNI Wi-Fi | Start `sni.exe` first |
 
 These were tried on real hardware. Other applications that work with SNI should work too.
 
