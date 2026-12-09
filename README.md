@@ -42,9 +42,10 @@ few seconds.
 
 ### Managing files
 
-SNI releases include `manage_files.exe` and `send_file.exe` (the Super Nintendo File Manager). They are not
-part of this repository. If you already have them, start this `sni.exe` first, then open them. Leave the
-console **on the menu** while transferring files.
+As with official SNI releases, the download includes the [Super Nintendo File Manager](https://github.com/zig-for/snfm)
+(version 1.0.11): `manage_files.exe` to browse the SD card and `send_file.exe` to send and start a ROM.
+Start `sni.exe` first, then open them. Leave the console **on the menu** while transferring files.
+See `snfm_user_manual.md` in the download.
 
 ### Using it with Archipelago
 
@@ -119,6 +120,7 @@ The original SNI manual, including the gRPC and usb2snes interfaces, is in [READ
 ## Credits
 
 * [SNI](https://github.com/alttpo/sni) by jsd1982 and the ALttPO contributors, which does all the real work.
+* [Super Nintendo File Manager](https://github.com/zig-for/snfm) by zig-for (MIT), included unmodified in the download.
 * [sd2snes+ and the sd2snes+ Link](https://sd2snes.ludufre.com/) by ludufre.
 * [sd2snes](https://github.com/mrehkopf/sd2snes) by mrehkopf.
 

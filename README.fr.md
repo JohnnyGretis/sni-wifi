@@ -42,9 +42,10 @@ prendre quelques secondes.
 
 ### Gérer les fichiers
 
-Les versions officielles de SNI incluent `manage_files.exe` et `send_file.exe` (Super Nintendo File Manager).
-Ils ne font pas partie de ce dépôt. Si vous les avez, lancez d'abord ce `sni.exe`, puis ouvrez-les. Laissez la
-console **au menu** pendant les transferts.
+Comme les versions officielles de SNI, le téléchargement inclut le [Super Nintendo File Manager](https://github.com/zig-for/snfm)
+(version 1.0.11) : `manage_files.exe` pour parcourir la carte SD et `send_file.exe` pour envoyer et lancer une ROM.
+Lancez d'abord `sni.exe`, puis ouvrez-les. Laissez la console **au menu** pendant les transferts.
+Voir `snfm_user_manual.md` dans le téléchargement.
 
 ### Avec Archipelago
 
@@ -109,6 +110,7 @@ Les journaux sont dans `%LOCALAPPDATA%\sni`.
 ## Crédits
 
 * [SNI](https://github.com/alttpo/sni) par jsd1982 et les contributeurs d'ALttPO, qui fait tout le vrai travail.
+* [Super Nintendo File Manager](https://github.com/zig-for/snfm) par zig-for (MIT), inclus sans modification dans le téléchargement.
 * [sd2snes+ et sd2snes+ Link](https://sd2snes.ludufre.com/) par ludufre.
 * [sd2snes](https://github.com/mrehkopf/sd2snes) par mrehkopf.
 
