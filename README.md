@@ -18,6 +18,14 @@ Applications that already work with SNI keep working as they are.
 Use one at a time: the Link and the cable use the same port on the cartridge. With the cable, the cartridge shows up
 as “FX Pak Pro USB (COM…)”. No setting to change.
 
+**What about an ESP32 inside the cartridge?** Some people have started building mods that fit the ESP32 inside the
+FX Pak, and there may one day be a revision with built-in Wi-Fi. Nothing official so far. These should work with this
+SNI **if they speak the same protocol as the sd2snes+ Link**, but none has been tested.
+
+> [!WARNING]
+> Modifying your cartridge is **at your own risk**. The author of this project takes no responsibility for any damage,
+> and a modification may void your warranty.
+
 > [!NOTE]
 > This project is not affiliated with or endorsed by the SNI authors or by the sd2snes+ Link project.
 > Please report problems with the Wi-Fi driver here, not to them.
