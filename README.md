@@ -67,7 +67,8 @@ A tracker that lets you set the host can also connect to the Link directly, with
 | File upload and download (with `manage_files`) | yes | yes |
 | Create folders, rename, remove | yes | yes |
 | Boot, reset, menu | yes | yes |
-| Save RAM / WRAM writes | yes | **not confirmed yet** |
+| Memory writes during a game (WRAM) | yes | yes |
+| Save RAM writes | yes | **not confirmed yet** |
 | Move to another folder | refused | **not possible**, see below |
 
 **Moving files:** the Link does not allow moving a file to another folder, so dragging a file onto a folder in

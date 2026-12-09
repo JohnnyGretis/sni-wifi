@@ -67,7 +67,8 @@ Un tracker qui permet de choisir l'hôte peut aussi se connecter directement au 
 | Envoyer et télécharger des fichiers (avec `manage_files`) | oui | oui |
 | Créer des dossiers, renommer, supprimer | oui | oui |
 | Lancer un jeu, reset, menu | oui | oui |
-| Écriture SRAM / WRAM | oui | **pas encore confirmé** |
+| Écriture en mémoire pendant une partie (WRAM) | oui | oui |
+| Écriture dans la sauvegarde (SRAM) | oui | **pas encore confirmé** |
 | Déplacer vers un autre dossier | refusé | **impossible**, voir ci-dessous |
 
 **Déplacer des fichiers :** le Link ne permet pas de déplacer un fichier vers un autre dossier ; glisser un fichier
