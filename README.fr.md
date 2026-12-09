@@ -67,6 +67,7 @@ Un tracker qui permet de choisir l'hôte peut aussi se connecter directement au 
 | Envoyer et télécharger des fichiers (avec `manage_files`) | oui | oui |
 | Créer des dossiers, renommer, supprimer | oui | oui |
 | Lancer un jeu, reset, menu | oui | oui |
+| Envoyer et lancer une ROM avec `send_file` | non couvert | oui |
 | Écriture en mémoire pendant une partie (WRAM) | oui | oui |
 | Écriture dans la sauvegarde (SRAM) | oui | oui |
 | Interfaces gRPC et usb2snes de SNI | non couvert | oui |

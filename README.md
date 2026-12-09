@@ -67,6 +67,7 @@ A tracker that lets you set the host can also connect to the Link directly, with
 | File upload and download (with `manage_files`) | yes | yes |
 | Create folders, rename, remove | yes | yes |
 | Boot, reset, menu | yes | yes |
+| Send and boot a ROM with `send_file` | not covered | yes |
 | Memory writes during a game (WRAM) | yes | yes |
 | Save RAM writes | yes | yes |
 | SNI gRPC and usb2snes interfaces | not covered | yes |
