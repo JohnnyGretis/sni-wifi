@@ -8,15 +8,15 @@ thing: it can reach an **FX Pak Pro / SD2SNES over your local network**, through
 
 Applications that already work with SNI keep working as they are.
 
-**The USB cable still works.** This SNI keeps the original USB connection: plug in the cable instead of the Link
-and the cartridge shows up as “FX Pak Pro USB (COM…)”. No setting to change.
+## Two ways to connect
 
-```mermaid
-flowchart LR
-    A["Your applications<br/>(file manager, trackers, clients)"] --> B["SNI Wi-Fi<br/>on your PC"]
-    B -- Wi-Fi --> C["sd2snes+ Link<br/>(ESP32-S3)"]
-    C -- USB --> D["FX Pak Pro / SD2SNES<br/>in your console"]
-```
+| Connection | The path |
+| --- | --- |
+| 📶 **Wi-Fi** (new) | Your PC with SNI → your Wi-Fi network → sd2snes+ Link **plugged into the cartridge** |
+| 🔌 **USB cable** (as before) | Your PC with SNI → USB cable → cartridge |
+
+Use one at a time: the Link and the cable use the same port on the cartridge. With the cable, the cartridge shows up
+as “FX Pak Pro USB (COM…)”. No setting to change.
 
 > [!NOTE]
 > This project is not affiliated with or endorsed by the SNI authors or by the sd2snes+ Link project.
