@@ -117,6 +117,14 @@ Voir `snfm_user_manual.md` dans le téléchargement.
 Archipelago fournit son propre `sni.exe`, sans Wi-Fi, et un seul SNI peut tourner à la fois. Lancez celui-ci en
 premier, ou fermez l'autre par son icône.
 
+### Essayé avec
+
+| Application | Comment elle se connecte |
+| --- | --- |
+| [PopTracker](https://github.com/black-sliver/PopTracker) (suivi automatique) | par SNI Wi-Fi |
+| `manage_files` et `send_file` | par SNI Wi-Fi |
+| [Tracker ALttPR Muffins](https://alttprtracker.mfns.dev/) (web, dans Chrome) | directement au Link |
+
 ### Trackers web
 
 Un tracker qui permet de choisir l'hôte peut aussi se connecter directement au Link, sans SNI. Une page en

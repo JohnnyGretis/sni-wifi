@@ -112,6 +112,14 @@ See `snfm_user_manual.md` in the download.
 Archipelago ships its own `sni.exe`, without Wi-Fi support, and only one SNI can run at a time. Start this one
 first, or close the other from its tray icon.
 
+### Tried with it
+
+| Application | How it connects |
+| --- | --- |
+| [PopTracker](https://github.com/black-sliver/PopTracker) (auto-tracking) | through SNI Wi-Fi |
+| `manage_files` and `send_file` | through SNI Wi-Fi |
+| [Muffins ALttPR tracker](https://alttprtracker.mfns.dev/) (web, in Chrome) | straight to the Link |
+
 ### Web trackers
 
 A tracker that lets you set the host can also connect to the Link directly, without SNI. A page served over
