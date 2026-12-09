@@ -159,7 +159,7 @@ les cartes ARM, un vrai PC Linux et le câble USB sous Linux n'ont pas été ess
 | --- | --- |
 | [PopTracker](https://github.com/black-sliver/PopTracker) (suivi automatique) | Rien de spécial |
 | [EmoTracker](https://github.com/EmoTracker-Community/EmoTracker) (suivi automatique) | Provider **SNI**, Address Space **SnesABus**, Memory Mapping **Auto** ([détails](#réglages-demotracker)) |
-| [Tracker ALttPR Muffins](https://alttprtracker.mfns.dev/) (web, dans Chrome) | Garder le Host `localhost` ([détails](#réglages-du-tracker-muffins)) |
+| [Tracker ALttPR Muffins](https://alttprtracker.mfns.dev/) (web, dans Chrome, Edge, Firefox ou Brave) | Garder le Host `localhost` ([détails](#réglages-du-tracker-muffins)) |
 | `manage_files` et `send_file` (inclus) | Rien de spécial |
 
 Ces applications ont été essayées sur du vrai matériel, sous Windows. Les autres applications compatibles avec SNI devraient
@@ -181,7 +181,7 @@ partir du même menu.
 
 ### Réglages du tracker Muffins
 
-Lancez d'abord `sni.exe`, puis ouvrez le tracker dans **Chrome** :
+Lancez d'abord `sni.exe`, puis ouvrez le tracker dans **Chrome**, **Edge**, **Firefox** ou **Brave** :
 
 | Réglage | Valeur |
 | --- | --- |
