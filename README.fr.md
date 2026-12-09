@@ -126,45 +126,14 @@ secondes, et après avoir éteint et rallumé la console, elle revient toute seu
 
 ## Applications
 
-### Deux façons : avec ou sans SNI
+**Ouvrez `sni.exe` en premier, puis votre application. C'est tout.**
 
-| | **Avec SNI Wi-Fi** | **Sans SNI** |
-| --- | --- | --- |
-| Comment | L'application parle à `sni.exe` sur votre PC, qui parle au Link | L'application parle directement au Link |
-| Lancer `sni.exe` ? | **Oui**, en premier | Non |
-| Fonctionne avec | PopTracker, EmoTracker, `manage_files`, `send_file`, Muffins | Les trackers web qui permettent de choisir l'hôte, comme Muffins |
-| Host à entrer, si demandé | `localhost` | L'adresse IP affichée sur la console |
-
-Sans SNI, une page web en `https://` ne peut rejoindre le Link que dans Chrome ou Edge, après avoir autorisé l'accès
-au réseau local.
-
-### Sans SNI, pas à pas
-
-Rien à télécharger sur le PC. Exemple avec le tracker web Muffins :
-
-1. Préparez le Link et son Wi-Fi ([une seule fois](#préparer-la-cartouche-et-le-link-une-seule-fois)), puis allumez
-   la console.
-2. Notez l'**adresse IP** du Link : au menu sd2snes+, appuyez sur **X** et ouvrez **Menu principal › Link › Wi-Fi**.
-3. Lancez votre jeu.
-4. Dans **Chrome**, ouvrez le [tracker Muffins](https://alttprtracker.mfns.dev/).
-5. Mettez **Autotracking** à **Yes**, **Host** à l'adresse IP de l'étape 2 (au lieu de `localhost`) et **Port** à
-   `23074`.
-6. Cliquez sur **Launch Tracker**. Si Chrome demande l'accès à votre réseau local, cliquez sur **Autoriser**.
-
-Le tracker indique alors qu'il est connecté à la SD2SNES, et devrait cocher vos objets à mesure que vous les trouvez.
-
-* **Statut d'erreur ?** Vérifiez l'adresse IP, et que le PC est sur le même réseau que le Link. Firefox bloque ce genre
-  de connexion : utilisez Chrome.
-* L'adresse IP peut changer. Dans votre routeur, vous pouvez la réserver pour le Link afin qu'elle reste la même.
-
-### Applications essayées
-
-| Application | Connexion | Réglage |
-| --- | --- | --- |
-| [PopTracker](https://github.com/black-sliver/PopTracker) (suivi automatique) | par SNI Wi-Fi | Lancer `sni.exe` d'abord |
-| [EmoTracker](https://github.com/EmoTracker-Community/EmoTracker) (suivi automatique) | par SNI Wi-Fi | Provider **SNI**, Address Space **SnesABus**, Memory Mapping **Auto** ([détails](#réglages-demotracker)) |
-| [Tracker ALttPR Muffins](https://alttprtracker.mfns.dev/) (web, dans Chrome) | les deux façons | **Le Host compte**, [voir ci-dessous](#réglages-du-tracker-muffins) |
-| `manage_files` et `send_file` (inclus) | par SNI Wi-Fi | Lancer `sni.exe` d'abord |
+| Application | Réglage |
+| --- | --- |
+| [PopTracker](https://github.com/black-sliver/PopTracker) (suivi automatique) | Rien de spécial |
+| [EmoTracker](https://github.com/EmoTracker-Community/EmoTracker) (suivi automatique) | Provider **SNI**, Address Space **SnesABus**, Memory Mapping **Auto** ([détails](#réglages-demotracker)) |
+| [Tracker ALttPR Muffins](https://alttprtracker.mfns.dev/) (web, dans Chrome) | Garder le Host `localhost` ([détails](#réglages-du-tracker-muffins)) |
+| `manage_files` et `send_file` (inclus) | Rien de spécial |
 
 Ces applications ont été essayées sur du vrai matériel. Les autres applications compatibles avec SNI devraient
 fonctionner aussi.
@@ -185,16 +154,15 @@ partir du même menu.
 
 ### Réglages du tracker Muffins
 
-Utilisez **Chrome**, mettez **Autotracking** à **Yes** et **Port** à `23074`. Le **Host** dépend de la façon de se
-connecter :
+Lancez d'abord `sni.exe`, puis ouvrez le tracker dans **Chrome** :
 
-| Vous voulez | Host | SNI |
-| --- | --- | --- |
-| Passer par SNI Wi-Fi | `localhost` (la valeur par défaut) | `sni.exe` doit être **ouvert** |
-| Aller directement au Link | l'**adresse IP** affichée sur la console (`sd2snes.local` peut aussi fonctionner) | pas nécessaire |
+| Réglage | Valeur |
+| --- | --- |
+| Autotracking | **Yes** |
+| Host | `localhost` (la valeur par défaut) |
+| Port | `23074` (la valeur par défaut) |
 
-Un statut **error** avec `localhost` veut généralement dire que `sni.exe` n'est pas ouvert. Si le navigateur demande
-l'accès à votre réseau local, acceptez.
+Cliquez ensuite sur **Launch Tracker**. Un statut **error** veut généralement dire que `sni.exe` n'est pas ouvert.
 
 ### Gérer les fichiers
 

@@ -120,44 +120,14 @@ after the console is switched off and on it comes back on its own after a short 
 
 ## Applications
 
-### Two ways: with SNI or without
+**Open `sni.exe` first, then your application. That's it.**
 
-| | **With SNI Wi-Fi** | **Without SNI** |
-| --- | --- | --- |
-| How | The application talks to `sni.exe` on your PC, which talks to the Link | The application talks straight to the Link |
-| Start `sni.exe`? | **Yes**, first | No |
-| Works with | PopTracker, EmoTracker, `manage_files`, `send_file`, Muffins | Web trackers that let you set the host, such as Muffins |
-| Host to enter, if asked | `localhost` | The IP address shown on the console |
-
-Without SNI, a web page served over `https://` can reach the Link only in Chrome or Edge, after you allow access to
-the local network.
-
-### Without SNI, step by step
-
-Nothing to download on the PC. Example with the Muffins web tracker:
-
-1. Set up the Link and its Wi-Fi ([once](#setting-up-the-cartridge-and-the-link-once)), then turn the console on.
-2. Note the Link's **IP address**: in the sd2snes+ menu, press **X** and open **Main menu › Link › Wi-Fi**.
-3. Start your game.
-4. In **Chrome**, open the [Muffins tracker](https://alttprtracker.mfns.dev/).
-5. Set **Autotracking** to **Yes**, **Host** to the IP address from step 2 (instead of `localhost`), and **Port** to
-   `23074`.
-6. Click **Launch Tracker**. If Chrome asks for access to your local network, click **Allow**.
-
-The tracker then says it is connected to the SD2SNES, and should check your items as you find them.
-
-* **Error status?** Check the IP address, and that the PC is on the same network as the Link. Firefox blocks this kind
-  of connection: use Chrome.
-* The IP address can change. In your router, you can reserve it for the Link so that it stays the same.
-
-### Applications tried
-
-| Application | Connects | Setup |
-| --- | --- | --- |
-| [PopTracker](https://github.com/black-sliver/PopTracker) (auto-tracking) | through SNI Wi-Fi | Start `sni.exe` first |
-| [EmoTracker](https://github.com/EmoTracker-Community/EmoTracker) (auto-tracking) | through SNI Wi-Fi | Provider **SNI**, Address Space **SnesABus**, Memory Mapping **Auto** ([details](#emotracker-settings)) |
-| [Muffins ALttPR tracker](https://alttprtracker.mfns.dev/) (web, in Chrome) | either way | **Host matters**, [see below](#muffins-tracker-settings) |
-| `manage_files` and `send_file` (included) | through SNI Wi-Fi | Start `sni.exe` first |
+| Application | Setup |
+| --- | --- |
+| [PopTracker](https://github.com/black-sliver/PopTracker) (auto-tracking) | Nothing special |
+| [EmoTracker](https://github.com/EmoTracker-Community/EmoTracker) (auto-tracking) | Provider **SNI**, Address Space **SnesABus**, Memory Mapping **Auto** ([details](#emotracker-settings)) |
+| [Muffins ALttPR tracker](https://alttprtracker.mfns.dev/) (web, in Chrome) | Keep Host `localhost` ([details](#muffins-tracker-settings)) |
+| `manage_files` and `send_file` (included) | Nothing special |
 
 These were tried on real hardware. Other applications that work with SNI should work too.
 
@@ -176,15 +146,15 @@ Then click **Start**. **Reset System** and **Reset to Menu** (back to the sd2sne
 
 ### Muffins tracker settings
 
-Use **Chrome**, set **Autotracking** to **Yes** and **Port** to `23074`. The **Host** depends on how you connect:
+Start `sni.exe` first, then open the tracker in **Chrome**:
 
-| You want | Host | SNI |
-| --- | --- | --- |
-| Through SNI Wi-Fi | `localhost` (the default) | `sni.exe` must be **running** |
-| Straight to the Link | the **IP address** shown on the console (`sd2snes.local` may work too) | not needed |
+| Setting | Value |
+| --- | --- |
+| Autotracking | **Yes** |
+| Host | `localhost` (the default) |
+| Port | `23074` (the default) |
 
-An **error** status with `localhost` usually means `sni.exe` is not running. If the browser asks for access to your
-local network, allow it.
+Then click **Launch Tracker**. An **error** status usually means `sni.exe` is not running.
 
 ### Managing files
 
