@@ -635,6 +635,51 @@ func TestReadRecoversFromLostConnection(t *testing.T) {
 	}
 }
 
+func TestPutFileAfterTheLinkDroppedAnIdleConnection(t *testing.T) {
+	f, _, dev := testDevice(t)
+	ctx := context.Background()
+	old := idleProbeAfter
+	idleProbeAfter = 0
+	defer func() { idleProbeAfter = old }()
+
+	if _, err := dev.ReadDirectory(ctx, "/"); err != nil {
+		t.Fatal(err)
+	}
+	f.dropAll()
+
+	// a file cannot be sent twice from a reader, so the request must not be the one to find out:
+	data := pattern(50_000)
+	n, err := dev.PutFile(ctx, "/a.sfc", uint32(len(data)), bytes.NewReader(data), nil)
+	if err != nil || n != uint32(len(data)) {
+		t.Fatalf("PutFile() = %d, %v", n, err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !bytes.Equal(f.files["/a.sfc"], data) {
+		t.Error("the file did not arrive intact")
+	}
+}
+
+func TestBusyConnectionIsNotProbed(t *testing.T) {
+	f, _, dev := testDevice(t)
+	ctx := context.Background()
+
+	f.mu.Lock()
+	f.files["/x"] = []byte{1}
+	f.mu.Unlock()
+	if _, err := dev.ReadDirectory(ctx, "/"); err != nil {
+		t.Fatal(err)
+	}
+	before := len(f.logged())
+	if err := dev.RemoveFile(ctx, "/x"); err != nil {
+		t.Fatal(err)
+	}
+	// the request and the Info that confirms it; the connection was used a moment ago, so no extra check:
+	if got := f.logged()[before:]; len(got) != 2 {
+		t.Errorf("requests = %q, want 2", got)
+	}
+}
+
 func TestContextEndsAStuckRequest(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

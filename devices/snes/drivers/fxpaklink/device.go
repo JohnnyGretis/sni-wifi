@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/alttpo/snes-devices/devices"
 	"github.com/alttpo/snes-devices/protos/sni"
@@ -20,6 +21,8 @@ type Device struct {
 	// busy is a lock that can be abandoned when a context ends; holding its one slot grants use of c.
 	busy chan struct{}
 	c    *client
+	// lastUsed is when c last carried a request. Guarded by busy.
+	lastUsed time.Time
 
 	// stateMu guards the fields below, which are read without waiting for a running request.
 	stateMu sync.Mutex
@@ -30,6 +33,11 @@ type Device struct {
 func newDevice(hostPort string) *Device {
 	return &Device{hostPort: hostPort, busy: make(chan struct{}, 1)}
 }
+
+// idleProbeAfter is how long a connection may sit unused before a request that cannot be repeated checks that it
+// is still there. The Link drops connections of its own (a restart, a connection limit), and a request that finds
+// out half way cannot be sent again, so it would fail for no reason of its own.
+var idleProbeAfter = 3 * time.Second
 
 // connect opens a connection and attaches to the cartridge behind it.
 func connect(ctx context.Context, hostPort string) (c *client, name string, err error) {
@@ -130,9 +138,22 @@ func (d *Device) doLocked(ctx context.Context, op string, repeatable bool, f fun
 	for attempt := 0; ; attempt++ {
 		var reused bool
 		reused, err = d.ensureConnected(ctx)
+		if err == nil && reused && !repeatable && time.Since(d.lastUsed) >= idleProbeAfter {
+			stop := d.c.watch(ctx)
+			probeErr := d.c.sync()
+			if !stop() || probeErr != nil {
+				d.drop()
+				if ctxErr := ctx.Err(); ctxErr != nil {
+					return devices.DeviceFatal(fmt.Sprintf("%s: %s: %v", driverName, op, ctxErr), ctxErr)
+				}
+				// nothing was sent for this request, so it can start again on a fresh connection:
+				continue
+			}
+		}
 		if err == nil {
 			stop := d.c.watch(ctx)
 			err = f(d.c)
+			d.lastUsed = time.Now()
 			if !stop() && err == nil {
 				// ctx ended just as the exchange completed, so the connection is being closed:
 				d.drop()
@@ -183,6 +204,7 @@ func (d *Device) alive(ctx context.Context) (name string, ok bool) {
 		d.drop()
 		return "", false
 	}
+	d.lastUsed = time.Now()
 	return list[0], true
 }
 
