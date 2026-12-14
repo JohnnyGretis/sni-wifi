@@ -25,6 +25,10 @@ type Device struct {
 	// lastUsed is when c last carried a request. Guarded by busy.
 	lastUsed time.Time
 
+	// readQueue holds memory reads waiting to be sent together; see read.
+	readMu    sync.Mutex
+	readQueue []*readJob
+
 	// stateMu guards the fields below, which are read without waiting for a running request.
 	stateMu sync.Mutex
 	closed  bool

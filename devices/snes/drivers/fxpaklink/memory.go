@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/alttpo/snes-devices/devices"
@@ -64,24 +65,54 @@ func operandsOf(ranges []memRange) []string {
 	return operands
 }
 
-func readRanges(c *client, space string, ranges []memRange) error {
+// readRequest is one GetAddress: up to maxRanges ranges of one space.
+type readRequest struct {
+	space string
+	batch []memRange
+	total int
+}
+
+func readRequests(reqs []readRequest, space string, ranges []memRange) []readRequest {
 	for len(ranges) > 0 {
 		n := min(len(ranges), maxRanges)
-		batch := ranges[:n]
-		ranges = ranges[n:]
-
-		total := 0
-		for _, r := range batch {
-			total += len(r.data)
+		r := readRequest{space: space, batch: ranges[:n]}
+		for _, m := range r.batch {
+			r.total += len(m.data)
 		}
+		reqs = append(reqs, r)
+		ranges = ranges[n:]
+	}
+	return reqs
+}
 
-		if err := c.send("GetAddress", space, operandsOf(batch)...); err != nil {
-			return err
+func readRanges(c *client, space string, ranges []memRange) error {
+	return readPipelined(c, readRequests(nil, space, ranges))
+}
+
+// The Link takes about 50 ms to answer any request, but answers requests that arrive together in about that
+// same time, so reads are sent ahead of their replies. The window keeps the replies in flight small enough
+// that the Link is never left waiting for room to send while we are still sending.
+const (
+	maxInFlight      = 8
+	maxInFlightBytes = 16 << 10
+)
+
+func readPipelined(c *client, reqs []readRequest) error {
+	sent, inFlight := 0, 0
+	for received := range reqs {
+		for sent < len(reqs) && sent-received < maxInFlight &&
+			(sent == received || inFlight+reqs[sent].total <= maxInFlightBytes) {
+			if err := c.send("GetAddress", reqs[sent].space, operandsOf(reqs[sent].batch)...); err != nil {
+				return err
+			}
+			inFlight += reqs[sent].total
+			sent++
 		}
 
 		// the reply is the concatenation of all ranges, in order:
+		batch := reqs[received].batch
 		i, offset := 0, 0
-		err := c.readBinary(total, func(p []byte) error {
+		err := c.readBinary(reqs[received].total, func(p []byte) error {
 			for len(p) > 0 {
 				k := copy(batch[i].data[offset:], p)
 				p = p[k:]
@@ -95,6 +126,7 @@ func readRanges(c *client, space string, ranges []memRange) error {
 		if err != nil {
 			return err
 		}
+		inFlight -= reqs[received].total
 	}
 	return nil
 }
@@ -172,16 +204,87 @@ func (d *Device) MultiReadMemory(ctx context.Context, reads ...devices.MemoryRea
 		}
 	}
 
-	err := d.do(ctx, "read memory", true, func(c *client) error {
-		if err := readRanges(c, spaceSNES, snes); err != nil {
-			return err
-		}
-		return readRanges(c, spaceCMD, cmd)
-	})
-	if err != nil {
+	reqs := readRequests(readRequests(nil, spaceSNES, snes), spaceCMD, cmd)
+	if len(reqs) == 0 {
+		return rsp, nil
+	}
+	if err := d.read(ctx, reqs); err != nil {
 		return nil, err
 	}
 	return rsp, nil
+}
+
+// readJob is a read waiting for the connection. Applications poll memory all the time (LiveSplit about 30
+// times a second), and their reads are sent together: each one then costs a share of the Link's delay
+// instead of all of it.
+type readJob struct {
+	reqs []readRequest
+	done chan error // receives the result once
+}
+
+// read runs reqs, together with the reads of other applications that are waiting at the same time.
+func (d *Device) read(ctx context.Context, reqs []readRequest) error {
+	job := &readJob{reqs: reqs, done: make(chan error, 1)}
+	d.readMu.Lock()
+	d.readQueue = append(d.readQueue, job)
+	d.readMu.Unlock()
+
+	for {
+		select {
+		case err := <-job.done:
+			return err
+		case <-ctx.Done():
+			// if a round has taken the job already, it writes into buffers nobody reads any more: harmless.
+			d.unqueue(job)
+			return ctx.Err()
+		case d.busy <- struct{}{}:
+		}
+
+		// the connection is ours: the round before may have run this job already.
+		select {
+		case err := <-job.done:
+			d.unlock()
+			return err
+		default:
+		}
+		d.readRound(ctx)
+		d.unlock()
+	}
+}
+
+// readRound runs every read waiting in the queue in one exchange. The lock must be held.
+func (d *Device) readRound(ctx context.Context) {
+	d.readMu.Lock()
+	jobs := d.readQueue
+	d.readQueue = nil
+	d.readMu.Unlock()
+	if len(jobs) == 0 {
+		return
+	}
+
+	var all []readRequest
+	for _, job := range jobs {
+		all = append(all, job.reqs...)
+	}
+	err := d.doLocked(ctx, "read memory", true, func(c *client) error { return readPipelined(c, all) })
+
+	if err != nil && ctx.Err() != nil {
+		// the exchange ended because the application that ran it gave up; the others have not, and their
+		// reads are put back for the next round.
+		d.readMu.Lock()
+		d.readQueue = append(jobs, d.readQueue...)
+		d.readMu.Unlock()
+		return
+	}
+	for _, job := range jobs {
+		job.done <- err
+	}
+}
+
+func (d *Device) unqueue(job *readJob) {
+	d.readMu.Lock()
+	defer d.readMu.Unlock()
+	d.readQueue = slices.DeleteFunc(d.readQueue, func(j *readJob) bool { return j == job })
 }
 
 func (d *Device) MultiWriteMemory(ctx context.Context, writes ...devices.MemoryWriteRequest) ([]devices.MemoryWriteResponse, error) {
