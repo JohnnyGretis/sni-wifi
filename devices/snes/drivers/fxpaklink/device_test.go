@@ -36,6 +36,7 @@ type fakeLink struct {
 	conns      []net.Conn
 	runExec    bool // whether the "console" runs code placed at $2C00
 	execRuns   int
+	refusePut  string // when set, PutFile is refused with this reason
 }
 
 func newFakeLink(t *testing.T) *fakeLink {
@@ -262,6 +263,14 @@ func (f *fakeLink) serve(conn net.Conn) {
 				return
 			}
 		case "PutFile":
+			f.mu.Lock()
+			reason := f.refusePut
+			f.mu.Unlock()
+			if reason != "" {
+				// hang up at once, without taking the data: what the client still sends resets the connection.
+				_ = ws.WriteFrame(conn, ws.NewCloseFrame(ws.NewCloseFrameBody(ws.StatusNormalClosure, reason)))
+				return
+			}
 			data, ok := receive(int(num(1)))
 			if !ok {
 				return
@@ -657,6 +666,27 @@ func TestPutFileAfterTheLinkDroppedAnIdleConnection(t *testing.T) {
 	defer f.mu.Unlock()
 	if !bytes.Equal(f.files["/a.sfc"], data) {
 		t.Error("the file did not arrive intact")
+	}
+}
+
+func TestPutFileRefusalCarriesTheReason(t *testing.T) {
+	f, _, dev := testDevice(t)
+	ctx := context.Background()
+
+	f.mu.Lock()
+	f.refusePut = "the file is in use"
+	f.mu.Unlock()
+
+	// large enough that the data is still being sent when the connection is reset:
+	data := pattern(4 << 20)
+	_, err := dev.PutFile(ctx, "/a.sfc", uint32(len(data)), bytes.NewReader(data), nil)
+	if err == nil || !strings.Contains(err.Error(), "the file is in use") {
+		t.Fatalf("PutFile() error = %v, want the server's reason", err)
+	}
+
+	// and the device is still usable:
+	if _, err = dev.ReadDirectory(ctx, "/"); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -96,6 +96,9 @@ func (d *Device) PutFile(
 		if err := c.send("PutFile", spaceSNES, path, hexOperand(size)); err != nil {
 			return err
 		}
+		if err := c.awaitRefusal(); err != nil {
+			return err
+		}
 		if progress != nil {
 			progress(0, size)
 		}

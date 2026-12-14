@@ -35,6 +35,8 @@ var (
 	ioTimeout = 25 * time.Second
 	// syncTimeout bounds the wait for the cartridge to finish a command that has no reply of its own.
 	syncTimeout = 60 * time.Second
+	// refusalWait is how long the server is given to refuse a command before its data is sent.
+	refusalWait = 200 * time.Millisecond
 )
 
 type request struct {
@@ -50,6 +52,7 @@ type reply struct {
 // client is a minimal usb2snes websocket client. It is not safe for concurrent use.
 type client struct {
 	conn    net.Conn
+	source  *bufio.Reader // what reader reads from, so that arriving data can be noticed without taking it
 	reader  *wsutil.Reader
 	control wsutil.FrameHandlerFunc
 }
@@ -71,10 +74,11 @@ func dial(ctx context.Context, hostPort string) (*client, error) {
 
 	c := &client{
 		conn:    conn,
+		source:  bufio.NewReader(src),
 		control: wsutil.ControlFrameHandler(conn, ws.StateClientSide),
 	}
 	c.reader = &wsutil.Reader{
-		Source:         src,
+		Source:         c.source,
 		State:          ws.StateClientSide,
 		OnIntermediate: c.control,
 	}
@@ -188,6 +192,27 @@ func (c *client) call(opcode string, operands ...string) ([]string, error) {
 		return nil, err
 	}
 	return c.readResults(ioTimeout)
+}
+
+// awaitRefusal gives the server a moment to refuse the command just sent, which it does by closing the
+// connection. It returns nil if the server stays silent. Once data is on its way to a server that has closed,
+// the connection is reset and the reason is usually lost, so a command followed by data has to look first.
+func (c *client) awaitRefusal() error {
+	if err := c.conn.SetReadDeadline(time.Now().Add(refusalWait)); err != nil {
+		return err
+	}
+	_, err := c.source.Peek(1)
+	if err == nil {
+		_, _, err = c.readMessage(refusalWait)
+		if err == nil {
+			return errors.New("the server replied before the data was sent")
+		}
+	}
+	var timeout net.Error
+	if errors.As(err, &timeout) && timeout.Timeout() {
+		return nil
+	}
+	return err
 }
 
 // sync waits until the server has finished the commands sent before it. Many commands have no reply, and an
