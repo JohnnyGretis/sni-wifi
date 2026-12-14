@@ -74,10 +74,16 @@ type Driver struct {
 	// mu guards the detection state, which several services may ask for at once.
 	mu     sync.Mutex
 	states map[string]*hostState
+
+	// opened holds the device of each host. The container checks for an open device and opens one in two
+	// steps, so applications that start together can each have one opened; they must still get the same
+	// device, or the ones the container forgets keep a connection to the Link open for good.
+	openedMu sync.Mutex
+	opened   map[string]*Device
 }
 
 func newDriver(hosts []string) *Driver {
-	d := &Driver{hosts: hosts, states: make(map[string]*hostState)}
+	d := &Driver{hosts: hosts, states: make(map[string]*hostState), opened: make(map[string]*Device)}
 	d.container = devices.NewDeviceDriverContainer(d.openDevice)
 	return d
 }
@@ -213,7 +219,14 @@ func (d *Driver) openDevice(uri *url.URL) (devices.Device, error) {
 	if uri.Host == "" {
 		return nil, fmt.Errorf("%s: device URI has no host", driverName)
 	}
-	return newDevice(uri.Host), nil
+	d.openedMu.Lock()
+	defer d.openedMu.Unlock()
+	if dev, ok := d.opened[uri.Host]; ok && !dev.IsClosed() {
+		return dev, nil
+	}
+	dev := newDevice(uri.Host)
+	d.opened[uri.Host] = dev
+	return dev, nil
 }
 
 func (d *Driver) DisconnectAll() {
@@ -225,6 +238,14 @@ func (d *Driver) DisconnectAll() {
 			d.container.DeleteDevice(deviceKey)
 		}
 	}
+
+	// a device the container no longer knows about may still be open:
+	d.openedMu.Lock()
+	for host, dev := range d.opened {
+		_ = dev.Close()
+		delete(d.opened, host)
+	}
+	d.openedMu.Unlock()
 
 	d.mu.Lock()
 	defer d.mu.Unlock()

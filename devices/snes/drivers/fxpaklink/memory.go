@@ -290,6 +290,16 @@ func writeWRAM(ctx context.Context, c *client, writes []devices.MemoryWriteReque
 			return err
 		}
 		if err := awaitExec(ctx, c); err != nil {
+			if errors.Is(err, errNotRun) {
+				// disarm the routine: the write is reported as failed, so it must not happen later, when the
+				// hook runs again (in another game, say). A zero first byte is what the console waits for.
+				if cancelErr := writeRanges(c, spaceCMD, []memRange{{addr: execBuffer, data: []byte{0}}}); cancelErr != nil {
+					return cancelErr
+				}
+				if cancelErr := c.sync(); cancelErr != nil {
+					return cancelErr
+				}
+			}
 			return err
 		}
 	}

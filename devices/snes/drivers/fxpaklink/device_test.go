@@ -37,6 +37,13 @@ type fakeLink struct {
 	runExec    bool // whether the "console" runs code placed at $2C00
 	execRuns   int
 	refusePut  string // when set, PutFile is refused with this reason
+	live       int    // connections open right now
+}
+
+func (f *fakeLink) liveConnections() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.live
 }
 
 func newFakeLink(t *testing.T) *fakeLink {
@@ -93,7 +100,13 @@ func (f *fakeLink) serve(conn net.Conn) {
 	}
 	f.mu.Lock()
 	f.conns = append(f.conns, conn)
+	f.live++
 	f.mu.Unlock()
+	defer func() {
+		f.mu.Lock()
+		f.live--
+		f.mu.Unlock()
+	}()
 
 	text := func(results ...string) {
 		if results == nil {
@@ -511,6 +524,113 @@ func TestWriteWRAMNotExecuted(t *testing.T) {
 	}
 	if devices.IsFatal(err) {
 		t.Errorf("the connection should be kept: %v", err)
+	}
+}
+
+func TestWriteWRAMNotExecutedIsCancelled(t *testing.T) {
+	f, _, dev := testDevice(t)
+	f.runExec = false
+	old := execTimeout
+	execTimeout = 50 * time.Millisecond
+	defer func() { execTimeout = old }()
+
+	if _, err := dev.MultiWriteMemory(context.Background(), devices.MemoryWriteRequest{
+		RequestAddress: pak(0xF50000), Data: []byte{1},
+	}); err == nil {
+		t.Fatal("expected an error")
+	}
+
+	// the write was reported as failed, so it must not happen later, when a game does run the hook:
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.cmd[execBuffer] != 0 {
+		t.Errorf("the copy routine is still armed at $%04X ($%02X)", execBuffer, f.cmd[execBuffer])
+	}
+}
+
+func TestOneFailureDoesNotFailOtherClients(t *testing.T) {
+	f, d, _ := testDevice(t)
+	ctx := context.Background()
+	uri := &url.URL{Scheme: driverName, Host: f.host()}
+	f.mu.Lock()
+	f.refusePut = "radio_active"
+	f.mu.Unlock()
+
+	// several applications share the device, as they do through SNI:
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	var readErrors []error
+	for range 4 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			dev := d.Device(uri)
+			for range 30 {
+				_, err := dev.MultiReadMemory(ctx, devices.MemoryReadRequest{RequestAddress: pak(0xF50010), Size: 2})
+				if err != nil {
+					mu.Lock()
+					readErrors = append(readErrors, err)
+					mu.Unlock()
+				}
+			}
+		}()
+	}
+	for range 5 {
+		_, err := d.Device(uri).PutFile(ctx, "/a.sfc", 1000, bytes.NewReader(pattern(1000)), nil)
+		if err == nil || !strings.Contains(err.Error(), "radio_active") {
+			t.Errorf("PutFile() = %v", err)
+		}
+	}
+	wg.Wait()
+
+	if len(readErrors) > 0 {
+		t.Errorf("%d reads of other clients failed, first: %v", len(readErrors), readErrors[0])
+	}
+	// and no connection was left behind by a device that was dropped while in use:
+	d.DisconnectAll()
+	deadline := time.Now().Add(2 * time.Second)
+	for f.liveConnections() > 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if n := f.liveConnections(); n > 0 {
+		t.Errorf("%d connections to the link are still open", n)
+	}
+}
+
+func TestApplicationsStartingTogetherShareOneConnection(t *testing.T) {
+	for range 20 {
+		f, d, _ := testDevice(t)
+		uri := &url.URL{Scheme: driverName, Host: f.host()}
+
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		for range 8 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				<-start
+				_, err := d.Device(uri).MultiReadMemory(context.Background(),
+					devices.MemoryReadRequest{RequestAddress: pak(0xF50010), Size: 2})
+				if err != nil {
+					t.Error(err)
+				}
+			}()
+		}
+		close(start)
+		wg.Wait()
+
+		if n := f.liveConnections(); n != 1 {
+			t.Fatalf("%d connections to the link are open, want 1", n)
+		}
+		d.DisconnectAll()
+	}
+}
+
+func TestRefusalMessageIsReadable(t *testing.T) {
+	_, _, dev := testDevice(t)
+	err := dev.RemoveFile(context.Background(), "/missing")
+	if err == nil || !strings.Contains(err.Error(), "the link refused: no such file") || strings.Contains(err.Error(), "ws closed") {
+		t.Fatalf("RemoveFile() = %v", err)
 	}
 }
 

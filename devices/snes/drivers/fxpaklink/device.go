@@ -10,6 +10,7 @@ import (
 
 	"github.com/alttpo/snes-devices/devices"
 	"github.com/alttpo/snes-devices/protos/sni"
+	"github.com/gobwas/ws/wsutil"
 	"google.golang.org/grpc/codes"
 )
 
@@ -144,7 +145,7 @@ func (d *Device) doLocked(ctx context.Context, op string, repeatable bool, f fun
 			if !stop() || probeErr != nil {
 				d.drop()
 				if ctxErr := ctx.Err(); ctxErr != nil {
-					return devices.DeviceFatal(fmt.Sprintf("%s: %s: %v", driverName, op, ctxErr), ctxErr)
+					return failed(op, ctxErr)
 				}
 				// nothing was sent for this request, so it can start again on a fresh connection:
 				continue
@@ -173,8 +174,25 @@ func (d *Device) doLocked(ctx context.Context, op string, repeatable bool, f fun
 			continue
 		}
 
-		return devices.DeviceFatal(fmt.Sprintf("%s: %s: %v", driverName, op, err), err)
+		return failed(op, err)
 	}
+}
+
+// failed reports a failed exchange. It is never fatal: the device recovers by itself, on a fresh connection
+// for the next request. A fatal error would make SNI close the device and forget it while other applications
+// are still waiting to use it; those then fail too, and a request that was already running can leave a
+// device behind whose connection is never closed, using up one of the few the Link accepts.
+func failed(op string, err error) error {
+	return devices.DeviceNonFatal(fmt.Sprintf("%s: %s: %s", driverName, op, describe(err)), err)
+}
+
+// describe words an error for people: the Link's reason when it refused, rather than the websocket status.
+func describe(err error) string {
+	var closed wsutil.ClosedError
+	if errors.As(err, &closed) && closed.Reason != "" {
+		return "the link refused: " + closed.Reason
+	}
+	return err.Error()
 }
 
 // alive checks that the link still answers, without disturbing a request that is already running.
