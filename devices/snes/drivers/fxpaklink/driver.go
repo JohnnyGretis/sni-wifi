@@ -35,9 +35,10 @@ var (
 	firstWait   = 6 * time.Second
 	refreshWait = 700 * time.Millisecond
 	// how long a detection result is reused. Applications ask for the device list often, and a link that is
-	// absent costs a name lookup and a connection attempt each time.
+	// absent costs a connection attempt each time. A console that is starting, or a Link that is busy, says
+	// it has no cartridge for a moment: an application that asks then finds nothing, so look again soon.
 	foundTTL   = 2 * time.Second
-	missingTTL = 10 * time.Second
+	missingTTL = 3 * time.Second
 )
 
 var driverCapabilities = []sni.DeviceCapability{

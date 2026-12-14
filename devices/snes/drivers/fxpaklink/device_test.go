@@ -38,6 +38,7 @@ type fakeLink struct {
 	execRuns   int
 	refusePut  string // when set, PutFile is refused with this reason
 	live       int    // connections open right now
+	noCart     bool   // when set, DeviceList is empty, as while the console starts
 }
 
 func (f *fakeLink) liveConnections() int {
@@ -169,7 +170,14 @@ func (f *fakeLink) serve(conn net.Conn) {
 		case "AppVersion":
 			text(appVersion)
 		case "DeviceList":
-			text("SD2SNES sd2snes Mk.III")
+			f.mu.Lock()
+			noCart := f.noCart
+			f.mu.Unlock()
+			if noCart {
+				text()
+			} else {
+				text("SD2SNES sd2snes Mk.III")
+			}
 		case "Name":
 		case "Attach":
 			attached = true
@@ -370,6 +378,82 @@ func TestDetectReusesOpenConnection(t *testing.T) {
 	}
 	if n := f.connections(); n != 1 {
 		t.Errorf("%d connections, want 1", n)
+	}
+}
+
+func TestDetectNoticesTheConsoleSoonAfterItStarts(t *testing.T) {
+	f, d, _ := testDevice(t)
+	f.mu.Lock()
+	f.noCart = true
+	f.mu.Unlock()
+	if devs, _ := d.Detect(); len(devs) != 0 {
+		t.Fatalf("Detect() = %v while the console is off", devs)
+	}
+
+	f.mu.Lock()
+	f.noCart = false
+	f.mu.Unlock()
+	// applications ask again every few seconds, and give up after a few tries:
+	start := time.Now()
+	for time.Since(start) < 5*time.Second {
+		if devs, _ := d.Detect(); len(devs) == 1 {
+			if took := time.Since(start); took > 4*time.Second {
+				t.Errorf("the console was found only %v after it started", took)
+			}
+			return
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	t.Fatal("the console was not found")
+}
+
+func TestDialRemembersTheLinkAddress(t *testing.T) {
+	f := newFakeLink(t)
+	_, port, _ := net.SplitHostPort(f.host())
+
+	// a name nothing can resolve: only a remembered address can reach the link.
+	name := net.JoinHostPort("sni-test-link.invalid", port)
+	rememberAddress(name, f.host())
+	defer forgetAddress(name)
+	c, _, err := connect(context.Background(), name)
+	if err != nil {
+		t.Fatalf("connect with a remembered address: %v", err)
+	}
+	_ = c.Close()
+
+	// after a normal lookup the address is remembered:
+	byName := net.JoinHostPort("localhost", port)
+	defer forgetAddress(byName)
+	if c, _, err = connect(context.Background(), byName); err != nil {
+		t.Fatal(err)
+	}
+	_ = c.Close()
+	if got, ok := rememberedAddress(byName); !ok || got != f.host() {
+		t.Errorf("remembered %q, %v; want %q", got, ok, f.host())
+	}
+}
+
+func TestDialForgetsAnAddressThatStoppedWorking(t *testing.T) {
+	f := newFakeLink(t)
+	_, port, _ := net.SplitHostPort(f.host())
+	gone, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale := gone.Addr().String()
+	_ = gone.Close()
+
+	// the link moved (a new address from the router): the name is looked up again.
+	byName := net.JoinHostPort("localhost", port)
+	rememberAddress(byName, stale)
+	defer forgetAddress(byName)
+	c, _, err := connect(context.Background(), byName)
+	if err != nil {
+		t.Fatalf("connect after the link moved: %v", err)
+	}
+	_ = c.Close()
+	if got, _ := rememberedAddress(byName); got != f.host() {
+		t.Errorf("remembered %q, want %q", got, f.host())
 	}
 }
 

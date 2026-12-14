@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/net/dns/dnsmessage"
@@ -21,9 +22,64 @@ var (
 // unicastReply is the bit of the question class that asks for an answer sent directly to the asker.
 const unicastReply = 1 << 15
 
-// dialHost dials like net.Dialer, and looks ".local" names up with multicast DNS if that fails.
+// rememberedDialTimeout bounds a connection to the address a name had last time. On the local network a link
+// answers in milliseconds; a longer wait means it has moved, and the name is looked up again.
+var rememberedDialTimeout = 2 * time.Second
+
+// addresses remembers the address each host:port was last reached at. Looking a ".local" name up is slow
+// (seconds the first time on Windows) and sometimes fails for no reason; an application then finds no device
+// and has to try again.
+var addresses = struct {
+	sync.Mutex
+	m map[string]string
+}{m: make(map[string]string)}
+
+func rememberAddress(hostPort, addr string) {
+	addresses.Lock()
+	defer addresses.Unlock()
+	addresses.m[hostPort] = addr
+}
+
+func forgetAddress(hostPort string) {
+	addresses.Lock()
+	defer addresses.Unlock()
+	delete(addresses.m, hostPort)
+}
+
+func rememberedAddress(hostPort string) (string, bool) {
+	addresses.Lock()
+	defer addresses.Unlock()
+	addr, ok := addresses.m[hostPort]
+	return addr, ok
+}
+
+// dialHost dials the address a name was last reached at, then like net.Dialer, then for ".local" names with
+// multicast DNS.
 func dialHost(ctx context.Context, network, address string) (net.Conn, error) {
 	var d net.Dialer
+	if addr, ok := rememberedAddress(address); ok {
+		quick, cancel := context.WithTimeout(ctx, rememberedDialTimeout)
+		conn, err := d.DialContext(quick, network, addr)
+		cancel()
+		if err == nil {
+			return conn, nil
+		}
+		if ctx.Err() != nil {
+			return nil, err
+		}
+		forgetAddress(address)
+	}
+
+	conn, err := dialByName(ctx, &d, network, address)
+	if err == nil {
+		if host, _, splitErr := net.SplitHostPort(address); splitErr == nil && net.ParseIP(strings.Trim(host, "[]")) == nil {
+			rememberAddress(address, conn.RemoteAddr().String())
+		}
+	}
+	return conn, err
+}
+
+func dialByName(ctx context.Context, d *net.Dialer, network, address string) (net.Conn, error) {
 	conn, err := d.DialContext(ctx, network, address)
 	var dnsErr *net.DNSError
 	if err == nil || !errors.As(err, &dnsErr) {
