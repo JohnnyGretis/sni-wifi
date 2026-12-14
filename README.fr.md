@@ -116,10 +116,10 @@ Sur la [page des versions](https://github.com/JohnnyGretis/sni-wifi/releases/lat
 
 | Votre ordinateur | Fichier |
 | --- | --- |
-| **Windows** 64 bits | `sni-wifi-v0.1.0-windows-amd64.zip` |
-| **Linux** PC avec bureau (expérimental) | `sni-wifi-v0.1.0-linux-amd64.tar.xz` |
-| **Linux** PC, terminal seulement (expérimental) | `sni-wifi-v0.1.0-linux-amd64-notray.tar.xz` |
-| **Linux** carte ARM 64 bits, sans gestionnaire de fichiers (expérimental) | `sni-wifi-v0.1.0-linux-arm64.tar.xz` ou `...-arm64-notray.tar.xz` |
+| **Windows** 64 bits | `sni-wifi-v0.1.1-windows-amd64.zip` |
+| **Linux** PC avec bureau (expérimental) | `sni-wifi-v0.1.1-linux-amd64.tar.xz` |
+| **Linux** PC, terminal seulement (expérimental) | `sni-wifi-v0.1.1-linux-amd64-notray.tar.xz` |
+| **Linux** carte ARM 64 bits, sans gestionnaire de fichiers (expérimental) | `sni-wifi-v0.1.1-linux-arm64.tar.xz` ou `...-arm64-notray.tar.xz` |
 
 Rien à installer : décompressez, puis lancez `sni.exe` (Windows) ou `./sni` (Linux).
 

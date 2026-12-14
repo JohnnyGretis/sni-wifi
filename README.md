@@ -110,10 +110,10 @@ On the [releases page](https://github.com/JohnnyGretis/sni-wifi/releases/latest)
 
 | Your computer | File |
 | --- | --- |
-| **Windows** 64-bit | `sni-wifi-v0.1.0-windows-amd64.zip` |
-| **Linux** PC with a desktop (experimental) | `sni-wifi-v0.1.0-linux-amd64.tar.xz` |
-| **Linux** PC, terminal only (experimental) | `sni-wifi-v0.1.0-linux-amd64-notray.tar.xz` |
-| **Linux** ARM 64-bit board, no file manager (experimental) | `sni-wifi-v0.1.0-linux-arm64.tar.xz` or `...-arm64-notray.tar.xz` |
+| **Windows** 64-bit | `sni-wifi-v0.1.1-windows-amd64.zip` |
+| **Linux** PC with a desktop (experimental) | `sni-wifi-v0.1.1-linux-amd64.tar.xz` |
+| **Linux** PC, terminal only (experimental) | `sni-wifi-v0.1.1-linux-amd64-notray.tar.xz` |
+| **Linux** ARM 64-bit board, no file manager (experimental) | `sni-wifi-v0.1.1-linux-arm64.tar.xz` or `...-arm64-notray.tar.xz` |
 
 Nothing to install: extract, then run `sni.exe` (Windows) or `./sni` (Linux).
 
