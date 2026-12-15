@@ -22,6 +22,9 @@ func ShowMessage(appName, title, msg string) {
 	fmt.Println(msg)
 }
 
+// Notify does nothing without a tray: the message is already in the log.
+func Notify(title, msg string) {}
+
 func UpdateDeviceList(descriptors []devices.DeviceDescriptor) {
 	// no-op
 }

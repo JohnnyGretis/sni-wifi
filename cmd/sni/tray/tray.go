@@ -11,9 +11,11 @@ import (
 	"sni/cmd/sni/appversion"
 	"sni/cmd/sni/config"
 	"sni/cmd/sni/icon"
+	"sni/devices/snes/displayname"
 	"sni/util"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/alttpo/observable"
@@ -47,7 +49,7 @@ func UpdateDeviceList(deviceDescriptors []devices.DeviceDescriptor) {
 			continue
 		}
 
-		deviceMenuItems[i].SetTitle(desc.DisplayName)
+		deviceMenuItems[i].SetTitle(displayname.Of(desc))
 		deviceMenuItems[i].SetTooltip(desc.Kind)
 		// deviceMenuItems[i].Check()
 		deviceMenuItems[i].Show()
@@ -87,11 +89,23 @@ func ShowMessage(appName, title, msg string) {
 	)
 }
 
+// running tells whether the tray icon is up, which a notification needs.
+var running atomic.Bool
+
+// Notify shows a notification on the desktop, once the tray icon is up.
+func Notify(title, msg string) {
+	if !running.Load() {
+		return
+	}
+	systray.ShowMessage("SNI", title, msg)
+}
+
 func quitSystray() {
 	systray.Quit()
 }
 
 func trayExit() {
+	running.Store(false)
 	log.Println("tray: finished quitting")
 }
 
@@ -339,6 +353,7 @@ func trayStart() {
 	systray.SetIcon(icon.Data)
 
 	maintray.Init()
+	running.Store(true)
 
 	// Background thread to await on systray click actions:
 	go func() {

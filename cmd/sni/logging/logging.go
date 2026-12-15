@@ -18,11 +18,11 @@ var (
 )
 
 func Init() {
-	// include microseconds in timestamp and use UTC:
-	log.SetFlags(log.LstdFlags | log.Lmicroseconds | log.LUTC)
+	// include microseconds in timestamp, in local time so it matches the clock of the person reading it:
+	log.SetFlags(log.LstdFlags | log.Lmicroseconds)
 
-	// create the log file:
-	ts := time.Now().Format("2006-01-02T15:04:05.000Z")
+	// create the log file, named after the local time:
+	ts := time.Now().Format("2006-01-02T15:04:05.000")
 	ts = strings.ReplaceAll(ts, ":", "-")
 	ts = strings.ReplaceAll(ts, ".", "-")
 	Path = filepath.Join(config.Dir, fmt.Sprintf("sni-%s-%s-%s-%s.log", runtime.GOOS, runtime.GOARCH, appversion.Version, ts))
@@ -45,4 +45,6 @@ func Init() {
 		appversion.Date,
 		appversion.BuiltBy)
 	log.Printf("logging to '%s'\n", Path)
+	// times are local: say which zone, for logs that are shared with people elsewhere:
+	log.Printf("times in this log are local, %s\n", time.Now().Format("MST (UTC-07:00)"))
 }

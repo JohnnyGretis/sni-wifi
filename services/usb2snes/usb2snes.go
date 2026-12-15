@@ -195,6 +195,15 @@ serverLoop:
 			}
 			continue serverLoop
 		}
+		if hdr.OpCode == ws.OpPong {
+			// a pong that answers no ping is a heartbeat (RFC 6455, 5.5.3). .NET clients send one every 30
+			// seconds, which filled the log with "unexpected" frames:
+			if err = r.Discard(); err != nil {
+				log.Printf("usb2snes: %s: error discarding pong frame: %s\n", clientName, err)
+				break serverLoop
+			}
+			continue serverLoop
+		}
 
 		if hdr.OpCode != ws.OpText {
 			log.Printf("usb2snes: %s: client sent unexpected websocket frame opcode 0x%x\n", clientName, hdr.OpCode)
