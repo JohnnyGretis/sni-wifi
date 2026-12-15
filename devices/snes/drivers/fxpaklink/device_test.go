@@ -44,6 +44,8 @@ type fakeLink struct {
 	refuseAddr string              // when set, memory requests starting at this address are refused
 	refuseGet  string              // when set, GetFile is refused with this reason
 	slowGet    time.Duration       // when set, a file is sent in three parts this far apart, with a ping
+	// chaos, when set, is asked about each request: to hang up before answering, to ignore it, or to wait first.
+	chaos func(opcode string) (hangUp, ignore bool, wait time.Duration)
 }
 
 func (f *fakeLink) liveConnections() int {
@@ -160,7 +162,18 @@ func (f *fakeLink) serve(conn net.Conn) {
 		f.mu.Lock()
 		f.log = append(f.log, req.Opcode+" "+req.Space+" "+strings.Join(req.Operands, " "))
 		appVersion := f.appVersion
+		chaos := f.chaos
 		f.mu.Unlock()
+		if chaos != nil {
+			hangUp, ignore, wait := chaos(req.Opcode)
+			time.Sleep(wait)
+			if hangUp {
+				return
+			}
+			if ignore {
+				continue
+			}
+		}
 
 		o := req.Operands
 		num := func(i int) uint32 {
@@ -527,8 +540,18 @@ func TestDetectDoesNotBlockOnASlowLink(t *testing.T) {
 	if err != nil || len(devs) != 0 || time.Since(start) > 400*time.Millisecond {
 		t.Fatalf("Detect() = %v, %v after %v", devs, err, time.Since(start))
 	}
-	// let the background probe finish before the timeouts are restored:
-	time.Sleep(600 * time.Millisecond)
+	// let the background probe finish before the timeouts are restored (the lock orders its last read of them
+	// before the restore):
+	host := ln.Addr().String()
+	for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		d.mu.Lock()
+		state := d.states[host]
+		idle := state == nil || state.running == nil
+		d.mu.Unlock()
+		if idle {
+			break
+		}
+	}
 }
 
 func TestFetchFields(t *testing.T) {
