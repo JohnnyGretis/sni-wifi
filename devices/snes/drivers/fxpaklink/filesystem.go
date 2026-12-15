@@ -135,6 +135,9 @@ func (d *Device) PutFile(
 		return err
 	})
 	if err != nil {
+		if refusedForRadio(err) {
+			logRadioState(d.hostPort)
+		}
 		var unchecked *uncheckedFileError
 		if errors.As(err, &unchecked) {
 			notifyUncheckedFile(path, err)
