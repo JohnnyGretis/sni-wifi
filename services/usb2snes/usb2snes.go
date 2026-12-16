@@ -430,10 +430,11 @@ serverLoop:
 					Size: int(size),
 				})
 
-				// check if we need to know the memory mapping for this request:
+				// check if we need to know the memory mapping for this request (reqs holds only the reads that are not
+				// empty, so the one just added is the last of them, not number i):
 				if deviceMemoryMapping == sni.MemoryMapping_Unknown {
 					var requiresMemoryMapping bool
-					requiresMemoryMapping, err = device.RequiresMemoryMappingForAddress(context.Background(), reqs[i].RequestAddress)
+					requiresMemoryMapping, err = device.RequiresMemoryMappingForAddress(context.Background(), reqs[len(reqs)-1].RequestAddress)
 					if requiresMemoryMapping {
 						// need to know memory mapping of ROM:
 						deviceMemoryMapping, _, _, err = mapping.Detect(context.Background(), device, nil, nil)
