@@ -266,11 +266,17 @@ func readSource(r io.Reader, size uint32) (chunks <-chan sourceChunk, stop func(
 
 // writeWithin hands data to the application that receives a file, which may stop taking it.
 func (d *Device) writeWithin(ctx context.Context, w io.Writer, p []byte) error {
-	done := make(chan error, 1)
-	go func() {
+	return d.within(ctx, func() error {
 		_, err := w.Write(p)
-		done <- err
-	}()
+		return err
+	})
+}
+
+// within runs f, which belongs to an application and may never return, and gives up on it after ioTimeout, when
+// ctx ends or when the device is closed. f goes on in the background in that case.
+func (d *Device) within(ctx context.Context, f func() error) error {
+	done := make(chan error, 1)
+	go func() { done <- f() }()
 	timer := time.NewTimer(ioTimeout)
 	defer timer.Stop()
 	select {
@@ -366,7 +372,9 @@ func (d *Device) GetFile(
 		}
 
 		if sizeReceived != nil {
-			sizeReceived(size)
+			if err := d.within(ctx, func() error { sizeReceived(size); return nil }); err != nil {
+				return err
+			}
 		}
 		if progress != nil {
 			progress(0, size)

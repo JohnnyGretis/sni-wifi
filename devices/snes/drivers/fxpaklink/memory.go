@@ -459,9 +459,10 @@ func writeWRAM(ctx context.Context, c *client, writes []devices.MemoryWriteReque
 			return err
 		}
 		*armed = true
-		// the first byte arms the hook, so it goes last: the console may run the routine the moment it is there.
-		ranges := splitRanges(nil, execBuffer, code[:a.Len()])
-		slices.Reverse(ranges)
+		// the first byte arms the hook, so it goes last and alone: the console may run the routine the moment it
+		// is there, and must not meet one that is half written.
+		ranges := splitRanges(nil, execBuffer+1, code[1:a.Len()])
+		ranges = append(ranges, memRange{addr: execBuffer, data: code[:1]})
 		if err := writeRanges(c, spaceCMD, ranges); err != nil {
 			return err
 		}

@@ -159,8 +159,10 @@ func (c *client) sendBinary(p []byte) error {
 
 // readMessage returns the next data message, answering control frames along the way.
 func (c *client) readMessage(timeout time.Duration) (ws.OpCode, []byte, error) {
+	// one limit for the whole message: a server that keeps sending pings must not be able to extend it for ever.
+	deadline := time.Now().Add(timeout)
 	for {
-		if err := c.conn.SetReadDeadline(time.Now().Add(timeout)); err != nil {
+		if err := c.conn.SetReadDeadline(deadline); err != nil {
 			return 0, nil, err
 		}
 		hdr, err := c.reader.NextFrame()

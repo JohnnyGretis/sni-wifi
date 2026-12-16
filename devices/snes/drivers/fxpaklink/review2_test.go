@@ -166,26 +166,80 @@ func TestHalfAnAnswerBeforeFileDataIsNotSilence(t *testing.T) {
 	}
 }
 
-// A routine longer than one range is sent with the range that arms the hook (the first byte) last.
+// The byte that arms the hook goes last and alone, whatever the length of the routine.
 func TestArmingByteIsWrittenLast(t *testing.T) {
-	f, _, dev := testDevice(t)
-	if _, err := dev.MultiWriteMemory(context.Background(), devices.MemoryWriteRequest{
-		RequestAddress: pak(0xF50000), Data: pattern(300),
-	}); err != nil {
-		t.Fatal(err)
-	}
-	for _, line := range f.logged() {
-		fields := strings.Fields(line)
-		if len(fields) > 3 && fields[0] == "PutAddress" && fields[1] == spaceCMD {
-			arms := -1
-			for i := 2; i < len(fields); i += 2 {
-				if fields[i] == "2c00" {
-					arms = i
+	for _, size := range []int{4, 300} {
+		f, _, dev := testDevice(t)
+		if _, err := dev.MultiWriteMemory(context.Background(), devices.MemoryWriteRequest{
+			RequestAddress: pak(0xF50000), Data: pattern(size),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		seen := false
+		for _, line := range f.logged() {
+			fields := strings.Fields(line)
+			if len(fields) < 4 || fields[0] != "PutAddress" || fields[1] != spaceCMD {
+				continue
+			}
+			pairs := fields[2:]
+			for i := 0; i+1 < len(pairs); i += 2 {
+				if pairs[i] == "2c00" {
+					seen = true
+					if i != len(pairs)-2 || pairs[i+1] != "1" {
+						t.Errorf("%d bytes: the arming byte is not last and alone: %s", size, line)
+					}
 				}
 			}
-			if arms == 2 && len(fields) > 4 {
-				t.Errorf("the arming byte goes first: %s", line)
-			}
 		}
+		if !seen {
+			t.Errorf("%d bytes: no routine was sent", size)
+		}
+	}
+}
+
+// A server that keeps sending pings, and never answers, must not hold a read for longer than its limit.
+func TestPingsDoNotExtendTheWaitForAnAnswer(t *testing.T) {
+	shortTimeouts(t)
+	text := func(conn net.Conn, s string) { _ = wsutil.WriteServerMessage(conn, ws.OpText, []byte(s)) }
+	host := serveHostile(t, func(conn net.Conn, op string) bool {
+		switch op {
+		case "AppVersion":
+			text(conn, `{"Results":["sd2snes-link 1.1.0b21"]}`)
+		case "DeviceList":
+			text(conn, `{"Results":["SD2SNES sd2snes Mk.III"]}`)
+		case "GetAddress":
+			for i := 0; i < 60; i++ {
+				if ws.WriteFrame(conn, ws.NewPingFrame([]byte("hi"))) != nil {
+					return true
+				}
+				time.Sleep(50 * time.Millisecond)
+			}
+			return true
+		}
+		return false
+	})
+	dev := newDevice(host)
+	defer dev.Close()
+	start := time.Now()
+	_, err := dev.MultiReadMemory(context.Background(), devices.MemoryReadRequest{RequestAddress: pak(0x1000), Size: 16})
+	if err == nil || time.Since(start) > 1500*time.Millisecond {
+		t.Errorf("err = %v after %v", err, time.Since(start))
+	}
+}
+
+func TestDisconnectAllDoesNotWaitForAStalledSizeCallback(t *testing.T) {
+	shortTimeouts(t)
+	f, d, dev := testDevice(t)
+	f.mu.Lock()
+	f.files["/a.sfc"] = pattern(5000)
+	f.mu.Unlock()
+	release := make(chan struct{})
+	defer close(release)
+	go func() {
+		_, _ = dev.GetFile(context.Background(), "/a.sfc", io.Discard, func(uint32) { <-release }, nil)
+	}()
+	time.Sleep(500 * time.Millisecond)
+	if !disconnectAllTakes(d, 2*time.Second) {
+		t.Error("DisconnectAll still waits for a download whose application does not take the file size")
 	}
 }
