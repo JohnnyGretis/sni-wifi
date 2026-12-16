@@ -303,5 +303,7 @@ func DriverInit() {
 	}
 
 	log.Printf("%s: enabling Wi-Fi driver for %s\n", driverName, strings.Join(hosts, ", "))
-	devices.Register(driverName, newDriver(hosts))
+	d := newDriver(hosts)
+	registerForStatus(d)
+	devices.Register(driverName, d)
 }

@@ -93,6 +93,7 @@ func main() {
 	// explicitly initialize all the drivers:
 	fxpakpro.DriverInit()
 	fxpaklink.SetNotifier(tray.Notify)
+	tray.SetStatusFunc(fxpaklink.Status)
 	fxpaklink.DriverInit()
 	emunwa.DriverInit()
 	luabridge.DriverInit()

@@ -25,10 +25,48 @@ import (
 
 const maxItems = 10
 
+// maxStatusItems is how many lines of connection status the menu can show.
+const maxStatusItems = 3
+
 var (
 	deviceMenuItemsMu sync.Mutex
 	deviceMenuItems   [maxItems]*systray.MenuItem
 )
+
+var (
+	statusMu   sync.Mutex
+	statusFunc func() []string
+)
+
+// SetStatusFunc sets where the menu gets lines saying how a connection is doing, such as a Wi-Fi Link.
+func SetStatusFunc(f func() []string) {
+	statusMu.Lock()
+	defer statusMu.Unlock()
+	statusFunc = f
+}
+
+// updateStatus shows the status lines in the menu, and hides the unused ones.
+func (t *Tray) updateStatus() {
+	statusMu.Lock()
+	f := statusFunc
+	statusMu.Unlock()
+
+	var lines []string
+	if f != nil {
+		lines = f()
+	}
+	for i, item := range t.statusItems {
+		if item == nil {
+			continue
+		}
+		if i < len(lines) {
+			item.SetTitle(lines[i])
+			item.Show()
+		} else {
+			item.Hide()
+		}
+	}
+}
 
 func Init() (err error) {
 	err = initConsole()
@@ -111,6 +149,7 @@ func trayExit() {
 
 type Tray struct {
 	versionMenuItem *systray.MenuItem
+	statusItems     [maxStatusItems]*systray.MenuItem
 
 	devicesMenu *systray.MenuItem
 	appsMenu    *systray.MenuItem
@@ -229,6 +268,12 @@ func (t *Tray) Init() {
 	versionTooltip := fmt.Sprintf("SNI %s (%s) built on %s", appversion.Version, appversion.Commit, appversion.Date)
 	t.versionMenuItem = systray.AddMenuItem(versionText, versionTooltip)
 	systray.AddSeparator()
+
+	for i := range t.statusItems {
+		t.statusItems[i] = systray.AddMenuItem("_", "State of the connection, as SNI last saw it")
+		t.statusItems[i].Disable()
+		t.statusItems[i].Hide()
+	}
 
 	t.devicesMenu = systray.AddMenuItem("Devices", "")
 	t.appsMenu = systray.AddMenuItem("Applications", "")
@@ -414,4 +459,5 @@ func RefreshDeviceList() {
 	}
 
 	UpdateDeviceList(descriptors)
+	maintray.updateStatus()
 }

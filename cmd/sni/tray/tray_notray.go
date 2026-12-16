@@ -28,3 +28,6 @@ func Notify(title, msg string) {}
 func UpdateDeviceList(descriptors []devices.DeviceDescriptor) {
 	// no-op
 }
+
+// SetStatusFunc does nothing without a tray.
+func SetStatusFunc(f func() []string) {}
