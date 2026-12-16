@@ -8,6 +8,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/alttpo/snes-devices/devices"
 	"github.com/alttpo/snes-devices/protos/sni"
@@ -156,17 +157,39 @@ func (d *Device) PutFile(
 		}
 
 		sum := crc32.NewIEEE()
-		buf := make([]byte, putChunkSize)
+		chunks, stopReading := readSource(r, size)
+		defer stopReading()
+		timer := time.NewTimer(ioTimeout)
+		defer timer.Stop()
 		for n < size {
-			chunk := buf[:min(uint32(len(buf)), size-n)]
-			if _, err := io.ReadFull(r, chunk); err != nil {
-				return fmt.Errorf("reading the source after %d of %d bytes: %w", n, size, err)
+			if !timer.Stop() {
+				select {
+				case <-timer.C:
+				default:
+				}
 			}
-			_, _ = sum.Write(chunk)
-			if err := c.sendBinary(chunk); err != nil {
+			timer.Reset(ioTimeout)
+
+			// the source belongs to an application, which may stop giving data: that must not hold the Link,
+			// nor whoever wants to close the device, for ever.
+			var chunk sourceChunk
+			select {
+			case chunk = <-chunks:
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-d.closing:
+				return errDeviceClosed
+			case <-timer.C:
+				return fmt.Errorf("the source gave no data for %v after %d of %d bytes", ioTimeout, n, size)
+			}
+			if chunk.err != nil {
+				return fmt.Errorf("reading the source after %d of %d bytes: %w", n, size, chunk.err)
+			}
+			_, _ = sum.Write(chunk.data)
+			if err := c.sendBinary(chunk.data); err != nil {
 				return err
 			}
-			n += uint32(len(chunk))
+			n += uint32(len(chunk.data))
 			if progress != nil {
 				progress(n, size)
 			}
@@ -208,6 +231,59 @@ func (d *Device) PutFile(
 
 // putChunkSize is the size of the binary frames that carry a file to the Link.
 var putChunkSize = sendChunkSize
+
+var errDeviceClosed = errors.New("the device was closed")
+
+// sourceChunk is a piece of a file, as read from the application that sends it.
+type sourceChunk struct {
+	data []byte
+	err  error
+}
+
+// readSource reads size bytes of r in pieces, ahead of their use, so that a source that stops giving data can be
+// given up on. The reading goes on in the background until r answers; stop ends it afterwards. Each piece has
+// its own buffer, since one given up on may still be filled later.
+func readSource(r io.Reader, size uint32) (chunks <-chan sourceChunk, stop func()) {
+	out := make(chan sourceChunk, 8)
+	quit := make(chan struct{})
+	go func() {
+		for left := size; left > 0; {
+			buf := make([]byte, min(uint32(putChunkSize), left))
+			_, err := io.ReadFull(r, buf)
+			select {
+			case out <- sourceChunk{buf, err}:
+			case <-quit:
+				return
+			}
+			if err != nil {
+				return
+			}
+			left -= uint32(len(buf))
+		}
+	}()
+	return out, func() { close(quit) }
+}
+
+// writeWithin hands data to the application that receives a file, which may stop taking it.
+func (d *Device) writeWithin(ctx context.Context, w io.Writer, p []byte) error {
+	done := make(chan error, 1)
+	go func() {
+		_, err := w.Write(p)
+		done <- err
+	}()
+	timer := time.NewTimer(ioTimeout)
+	defer timer.Stop()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-d.closing:
+		return errDeviceClosed
+	case <-timer.C:
+		return fmt.Errorf("the application took no data for %v", ioTimeout)
+	}
+}
 
 // verifyFiles is whether a file sent to the card is read back and compared with what was sent.
 var verifyFiles = true
@@ -298,7 +374,7 @@ func (d *Device) GetFile(
 
 		received := uint32(0)
 		return c.readBinary(int(size), ioTimeout, func(p []byte) error {
-			if _, err := w.Write(p); err != nil {
+			if err := d.writeWithin(ctx, w, p); err != nil {
 				return err
 			}
 			received += uint32(len(p))

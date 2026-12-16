@@ -64,7 +64,12 @@ type client struct {
 	// heard, when set, receives the time of each frame received and each message sent, in Unix nanoseconds:
 	// it tells whether the server is still there while a request is running.
 	heard *atomic.Int64
+	// frames counts the frame headers received, so that a caller can tell whether anything arrived.
+	frames int
 }
+
+// errMessageStalled marks a message whose start arrived but not the rest.
+var errMessageStalled = errors.New("a message stopped half way")
 
 func (c *client) noteHeard() {
 	if c.heard != nil {
@@ -166,6 +171,7 @@ func (c *client) readMessage(timeout time.Duration) (ws.OpCode, []byte, error) {
 			return 0, nil, err
 		}
 		c.noteHeard()
+		c.frames++
 		if hdr.OpCode.IsControl() {
 			// returns wsutil.ClosedError for a close frame, which carries the server's reason.
 			if err = c.control(hdr, c.reader); err != nil {
@@ -175,7 +181,7 @@ func (c *client) readMessage(timeout time.Duration) (ws.OpCode, []byte, error) {
 		}
 		p, err := io.ReadAll(io.LimitReader(c.reader, maxMessageSize+1))
 		if isTimeout(err) {
-			return 0, nil, fmt.Errorf("the link stopped answering within %v: %w", timeout, err)
+			return 0, nil, fmt.Errorf("the link stopped answering within %v: %w: %w", timeout, errMessageStalled, err)
 		}
 		if err != nil {
 			return 0, nil, err
@@ -246,9 +252,14 @@ func (c *client) awaitRefusal() error {
 	}
 	_, err := c.source.Peek(1)
 	if err == nil {
+		before := c.frames
 		_, _, err = c.readMessage(refusalWait)
 		if err == nil {
 			return errors.New("the server replied before the data was sent")
+		}
+		// something began to arrive and did not finish: that is no silence, and data sent now would follow it.
+		if isTimeout(err) && (c.frames == before || errors.Is(err, errMessageStalled)) {
+			return err
 		}
 	}
 	var timeout net.Error

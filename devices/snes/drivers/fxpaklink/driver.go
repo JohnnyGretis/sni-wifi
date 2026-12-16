@@ -246,12 +246,15 @@ func (d *Driver) DisconnectAll() {
 	}
 
 	// a device the container no longer knows about may still be open:
+	// closed with the lock released: Close waits for the request that is running, and openedMu is wanted by
+	// everything that opens a device or asks whether one is in use.
 	d.openedMu.Lock()
-	for host, dev := range d.opened {
-		_ = dev.Close()
-		delete(d.opened, host)
-	}
+	opened := d.opened
+	d.opened = make(map[string]*Device)
 	d.openedMu.Unlock()
+	for _, dev := range opened {
+		_ = dev.Close()
+	}
 
 	d.mu.Lock()
 	defer d.mu.Unlock()

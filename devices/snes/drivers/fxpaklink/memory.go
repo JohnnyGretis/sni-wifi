@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/alttpo/snes-devices/devices"
@@ -239,6 +240,8 @@ func (d *Device) MultiReadMemory(ctx context.Context, reads ...devices.MemoryRea
 type readJob struct {
 	reqs []readRequest
 	done chan error // receives the result once
+	// abandoned says that the application gave up: nobody waits for the result, so the job is not worth a round.
+	abandoned atomic.Bool
 }
 
 // read runs reqs, together with the reads of other applications that are waiting at the same time.
@@ -254,6 +257,7 @@ func (d *Device) read(ctx context.Context, reqs []readRequest) error {
 			return err
 		case <-ctx.Done():
 			// if a round has taken the job already, it writes into buffers nobody reads any more: harmless.
+			job.abandoned.Store(true)
 			d.unqueue(job)
 			return ctx.Err()
 		case d.busy <- struct{}{}:
@@ -267,6 +271,7 @@ func (d *Device) read(ctx context.Context, reqs []readRequest) error {
 		default:
 		}
 		if err := ctx.Err(); err != nil {
+			job.abandoned.Store(true)
 			d.unqueue(job)
 			d.unlock()
 			return err
@@ -279,7 +284,7 @@ func (d *Device) read(ctx context.Context, reqs []readRequest) error {
 // readRound runs every read waiting in the queue in one exchange. The lock must be held.
 func (d *Device) readRound(ctx context.Context) {
 	d.readMu.Lock()
-	jobs := d.readQueue
+	jobs := slices.DeleteFunc(d.readQueue, func(j *readJob) bool { return j.abandoned.Load() })
 	d.readQueue = nil
 	d.readMu.Unlock()
 	if len(jobs) == 0 {
@@ -330,7 +335,9 @@ func (d *Device) readJobs(ctx context.Context, jobs []*readJob) (refused bool, e
 func (d *Device) requeue(jobs []*readJob) {
 	d.readMu.Lock()
 	defer d.readMu.Unlock()
-	d.readQueue = append(slices.Clone(jobs), d.readQueue...)
+	// a job given up on in the meantime is dropped, not put back for nobody:
+	jobs = slices.DeleteFunc(slices.Clone(jobs), func(j *readJob) bool { return j.abandoned.Load() })
+	d.readQueue = append(jobs, d.readQueue...)
 }
 
 func (d *Device) unqueue(job *readJob) {
@@ -452,7 +459,10 @@ func writeWRAM(ctx context.Context, c *client, writes []devices.MemoryWriteReque
 			return err
 		}
 		*armed = true
-		if err := writeRanges(c, spaceCMD, splitRanges(nil, execBuffer, code[:a.Len()])); err != nil {
+		// the first byte arms the hook, so it goes last: the console may run the routine the moment it is there.
+		ranges := splitRanges(nil, execBuffer, code[:a.Len()])
+		slices.Reverse(ranges)
+		if err := writeRanges(c, spaceCMD, ranges); err != nil {
 			return err
 		}
 		if err := awaitExec(ctx, c); err != nil {

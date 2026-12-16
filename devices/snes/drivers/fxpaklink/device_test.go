@@ -252,7 +252,11 @@ func (f *fakeLink) serve(conn net.Conn) {
 				}
 			}
 			// the "console" runs the routine and frees the buffer:
-			if req.Opcode == "PutAddress" && req.Space == spaceCMD && num(0) == execBuffer && f.runExec {
+			armsHook := false
+			for i := 0; i < len(o); i += 2 {
+				armsHook = armsHook || num(i) == execBuffer
+			}
+			if req.Opcode == "PutAddress" && req.Space == spaceCMD && armsHook && f.runExec {
 				f.execRuns++
 				code := make([]byte, execBufferSize)
 				for i := range code {

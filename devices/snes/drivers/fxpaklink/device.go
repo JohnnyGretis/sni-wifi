@@ -42,10 +42,15 @@ type Device struct {
 	live    net.Conn // the connection of c, so that Close can end a request that is waiting on it
 	// cancelConnect ends the connection being made, so that Close does not wait for it.
 	cancelConnect context.CancelFunc
+
+	// closing is closed by Close, to end what waits on an application rather than on the Link: a file whose
+	// source gives no data, or whose target takes none.
+	closing     chan struct{}
+	closingOnce sync.Once
 }
 
 func newDevice(hostPort string) *Device {
-	return &Device{hostPort: hostPort, busy: make(chan struct{}, 1)}
+	return &Device{hostPort: hostPort, busy: make(chan struct{}, 1), closing: make(chan struct{})}
 }
 
 // idleProbeAfter is how long a connection may sit unused before a request that cannot be repeated checks that it
@@ -317,6 +322,7 @@ func (d *Device) Close() error {
 	d.closed = true
 	live, cancelConnect := d.live, d.cancelConnect
 	d.stateMu.Unlock()
+	d.closingOnce.Do(func() { close(d.closing) })
 	if live != nil {
 		_ = live.Close()
 	}
