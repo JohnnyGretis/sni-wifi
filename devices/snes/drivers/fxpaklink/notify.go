@@ -51,6 +51,14 @@ func notify(title, msg string) {
 		return
 	}
 	lastNotified[key] = time.Now()
+	// messages name files, and a long session sends many: forget the ones that may be shown again anyway.
+	if len(lastNotified) > 64 {
+		for k, at := range lastNotified {
+			if time.Since(at) >= notifyRepeatAfter {
+				delete(lastNotified, k)
+			}
+		}
+	}
 	f := notifier
 	notifyMu.Unlock()
 

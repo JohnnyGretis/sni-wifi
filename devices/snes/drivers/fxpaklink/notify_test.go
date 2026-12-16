@@ -3,6 +3,7 @@ package fxpaklink
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -250,5 +251,23 @@ func TestCancelledUploadIsNotNotified(t *testing.T) {
 	_, _ = dev.PutFile(ctx, "/a.sfc", uint32(len(data)), bytes.NewReader(data), nil)
 	if got := n.all(); len(got) != 0 {
 		t.Errorf("notifications = %q; the application gave up by itself", got)
+	}
+}
+
+func TestNotifiedMessagesAreNotKeptForEver(t *testing.T) {
+	captureNotifications(t)
+	old := notifyRepeatAfter
+	notifyRepeatAfter = 20 * time.Millisecond
+	defer func() { notifyRepeatAfter = old }()
+
+	for i := 0; i < 500; i++ {
+		notify("File", fmt.Sprintf("game %d was not sent", i))
+		time.Sleep(time.Millisecond)
+	}
+	notifyMu.Lock()
+	n := len(lastNotified)
+	notifyMu.Unlock()
+	if n > 100 {
+		t.Errorf("%d messages are remembered", n)
 	}
 }

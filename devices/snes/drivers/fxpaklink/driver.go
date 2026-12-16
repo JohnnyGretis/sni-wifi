@@ -272,8 +272,16 @@ func parseHosts(list string) []string {
 		if host == "" {
 			continue
 		}
-		if _, _, err := net.SplitHostPort(host); err != nil {
-			host = net.JoinHostPort(strings.Trim(host, "[]"), defaultPort)
+		name, port, err := net.SplitHostPort(host)
+		if err != nil {
+			name, port = strings.Trim(host, "[]"), defaultPort
+		} else if port == "" {
+			port = defaultPort
+		}
+		host = net.JoinHostPort(name, port)
+		// what is left cannot be reached: a typing mistake, not a reason to try for ever
+		if _, _, err := net.SplitHostPort(host); err != nil || name == "" {
+			continue
 		}
 		if !seen[host] {
 			seen[host] = true

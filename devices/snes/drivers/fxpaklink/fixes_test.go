@@ -3,6 +3,7 @@ package fxpaklink
 import (
 	"bytes"
 	"context"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -263,5 +264,13 @@ func TestRemoveAndRenameLookFirst(t *testing.T) {
 	}
 	if sent("Remove") != 1 || sent("Rename") != 1 {
 		t.Errorf("requests = %q", f.logged())
+	}
+}
+
+func TestParseHostsSkipsWhatCannotBeReached(t *testing.T) {
+	got := parseHosts("0]0, :80, host:, [::1], ok.local:99")
+	want := []string{"host:23074", "[::1]:23074", "ok.local:99"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("parseHosts() = %q, want %q", got, want)
 	}
 }
