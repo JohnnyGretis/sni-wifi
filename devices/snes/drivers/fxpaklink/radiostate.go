@@ -92,8 +92,9 @@ func getJSON(ctx context.Context, url string, v any) error {
 	if err != nil {
 		return err
 	}
-	// the Link is on the local network: no proxy
-	client := &http.Client{Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true}}
+	// the Link is on the local network: no proxy, and its ".local" name is found the way the websocket finds it,
+	// which also works where the system cannot look such names up.
+	client := &http.Client{Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true, DialContext: dialHost}}
 	resp, err := client.Do(req)
 	if err != nil {
 		return err
