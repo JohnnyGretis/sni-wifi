@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -37,7 +38,8 @@ type Device struct {
 	// stateMu guards the fields below, which are read without waiting for a running request.
 	stateMu sync.Mutex
 	closed  bool
-	name    string // device name as given by DeviceList
+	name    string   // device name as given by DeviceList
+	live    net.Conn // the connection of c, so that Close can end a request that is waiting on it
 }
 
 func newDevice(hostPort string) *Device {
@@ -116,6 +118,9 @@ func (d *Device) drop() {
 		_ = d.c.Close()
 		d.c = nil
 	}
+	d.stateMu.Lock()
+	d.live = nil
+	d.stateMu.Unlock()
 }
 
 func (d *Device) ensureConnected(ctx context.Context) (reused bool, err error) {
@@ -132,6 +137,7 @@ func (d *Device) ensureConnected(ctx context.Context) (reused bool, err error) {
 
 	d.stateMu.Lock()
 	d.name = name
+	d.live = c.conn
 	d.stateMu.Unlock()
 	return false, nil
 }
@@ -159,11 +165,17 @@ func (d *Device) doLocked(ctx context.Context, op string, repeatable bool, f fun
 	}
 
 	for attempt := 0; ; attempt++ {
+		if d.IsClosed() {
+			// closed while this request was running, which ended it: it must not connect again.
+			d.drop()
+			return devices.DeviceFatal(driverName+": device is closed", nil)
+		}
 		var reused bool
 		reused, err = d.ensureConnected(ctx)
 		if err == nil && reused && !repeatable && time.Since(d.lastUsed) >= idleProbeAfter {
 			stop := d.c.watch(ctx)
-			probeErr := d.c.sync()
+			// the Link answers this at once, whatever else it does: only one that is gone stays silent.
+			probeErr := d.c.syncWithin(replyTimeout)
 			if !stop() || probeErr != nil {
 				d.drop()
 				if ctxErr := ctx.Err(); ctxErr != nil {
@@ -270,11 +282,16 @@ func (d *Device) IsClosed() bool {
 	return d.closed
 }
 
-// Close releases the connection, after any request in progress has finished.
+// Close releases the connection. A request in progress is ended, since the Link may not be answering it
+// and whoever closes the device, the menu for one, must not wait for that.
 func (d *Device) Close() error {
 	d.stateMu.Lock()
 	d.closed = true
+	live := d.live
 	d.stateMu.Unlock()
+	if live != nil {
+		_ = live.Close()
+	}
 
 	d.busy <- struct{}{}
 	defer d.unlock()

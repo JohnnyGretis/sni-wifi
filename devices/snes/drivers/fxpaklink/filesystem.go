@@ -11,6 +11,7 @@ import (
 
 	"github.com/alttpo/snes-devices/devices"
 	"github.com/alttpo/snes-devices/protos/sni"
+	"github.com/gobwas/ws/wsutil"
 )
 
 func (d *Device) ReadDirectory(ctx context.Context, path string) ([]devices.DirEntry, error) {
@@ -66,7 +67,42 @@ func (d *Device) MakeDirectory(ctx context.Context, path string) error {
 	return d.command(ctx, "MakeDir", path)
 }
 
+// namesIn lists the names in the folder that holds path, and says which of them is path itself.
+// found is false when the folder does not hold it. ok is false when the path has no folder part to look in.
+func (d *Device) namesIn(ctx context.Context, path string) (entries []devices.DirEntry, name string, ok bool, err error) {
+	trimmed := strings.TrimRight(path, "/")
+	i := strings.LastIndex(trimmed, "/")
+	if i < 0 || i+1 >= len(trimmed) {
+		return nil, "", false, nil
+	}
+	parent, name := trimmed[:i], trimmed[i+1:]
+	if parent == "" {
+		parent = "/"
+	}
+	entries, err = d.ReadDirectory(ctx, parent)
+	return entries, name, err == nil, err
+}
+
+func hasName(entries []devices.DirEntry, name string) bool {
+	for _, e := range entries {
+		// the card is FAT: names are not case sensitive.
+		if strings.EqualFold(e.Name, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// RemoveFile removes a file or an empty folder. The Link closes the connection, without a reason, when asked to
+// remove what is not there, and everything else that shares that connection loses it too: look first.
 func (d *Device) RemoveFile(ctx context.Context, path string) error {
+	entries, name, ok, err := d.namesIn(ctx, path)
+	if err != nil {
+		return err
+	}
+	if ok && !hasName(entries, name) {
+		return devices.DeviceNonFatal(fmt.Sprintf("%s: %q does not exist on the card", driverName, path), nil)
+	}
 	return d.command(ctx, "Remove", path)
 }
 
@@ -78,6 +114,21 @@ func (d *Device) RenameFile(ctx context.Context, path, newFilename string) error
 		return devices.DeviceNonFatal(fmt.Sprintf(
 			"%s: the Wi-Fi link cannot move %q to another folder; copy it to the computer and send it to that folder instead",
 			driverName, path), nil)
+	}
+
+	// the Link closes the connection, without a reason, for a file that is not there and for a name that is taken:
+	entries, name, ok, err := d.namesIn(ctx, path)
+	if err != nil {
+		return err
+	}
+	if ok {
+		if !hasName(entries, name) {
+			return devices.DeviceNonFatal(fmt.Sprintf("%s: %q does not exist on the card", driverName, path), nil)
+		}
+		// only a change of capitals leaves the name the same file's own:
+		if !strings.EqualFold(name, newFilename) && hasName(entries, newFilename) {
+			return devices.DeviceNonFatal(fmt.Sprintf("%s: %q already exists in that folder", driverName, newFilename), nil)
+		}
 	}
 	return d.command(ctx, "Rename", path, newFilename)
 }
@@ -144,6 +195,12 @@ func (d *Device) PutFile(
 		} else {
 			notifyRefusedFile(path, err)
 			notifyDamagedFile(path, err)
+			// the application giving up by itself is not news to it:
+			var closed wsutil.ClosedError
+			var damaged *damagedFileError
+			if ctx.Err() == nil && !errors.As(err, &damaged) && !(errors.As(err, &closed) && closed.Reason != "") {
+				notifyInterruptedFile(path)
+			}
 		}
 	}
 	return n, err

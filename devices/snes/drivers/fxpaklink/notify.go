@@ -94,6 +94,13 @@ func notifyDamagedFile(filePath string, err error) {
 		fmt.Sprintf("%s did not reach the card intact. Send it again.", path.Base(filePath)))
 }
 
+// notifyInterruptedFile tells people that a file did not get to the card in full, when nothing else explains it:
+// the Link was lost half way, or the source stopped giving data. The card may keep the part that arrived.
+func notifyInterruptedFile(filePath string) {
+	notify("The file was not sent completely",
+		fmt.Sprintf("The transfer of %s was interrupted. The file on the card may be incomplete: send it again.", path.Base(filePath)))
+}
+
 // notifyUncheckedFile tells people that a file was sent but not checked, so they know what happened to it.
 func notifyUncheckedFile(filePath string, err error) {
 	name := path.Base(filePath)

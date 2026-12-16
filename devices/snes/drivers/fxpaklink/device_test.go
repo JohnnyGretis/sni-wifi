@@ -772,8 +772,10 @@ func TestApplicationsStartingTogetherShareOneConnection(t *testing.T) {
 }
 
 func TestRefusalMessageIsReadable(t *testing.T) {
-	_, _, dev := testDevice(t)
-	err := dev.RemoveFile(context.Background(), "/missing")
+	f := newFakeLink(t)
+	t.Cleanup(f.dropAll)
+	// the command itself, without the look that RemoveFile takes first:
+	err := newDevice(f.host()).command(context.Background(), "Remove", "/missing")
 	if err == nil || !strings.Contains(err.Error(), "the link refused: no such file") || strings.Contains(err.Error(), "ws closed") {
 		t.Fatalf("RemoveFile() = %v", err)
 	}
@@ -826,11 +828,12 @@ func TestFiles(t *testing.T) {
 }
 
 func TestRefusalIsReportedAndNextRequestWorks(t *testing.T) {
-	_, _, dev := testDevice(t)
+	f, _, dev := testDevice(t)
 	ctx := context.Background()
 
-	// Remove has no reply, so the failure must still be noticed:
-	err := dev.RemoveFile(ctx, "/missing")
+	// Remove has no reply, so the failure must still be noticed. The command itself, without the look that
+	// RemoveFile takes first:
+	err := newDevice(f.host()).command(ctx, "Remove", "/missing")
 	if err == nil || !strings.Contains(err.Error(), "no such file") {
 		t.Fatalf("RemoveFile() = %v", err)
 	}
@@ -969,9 +972,10 @@ func TestBusyConnectionIsNotProbed(t *testing.T) {
 	if err := dev.RemoveFile(ctx, "/x"); err != nil {
 		t.Fatal(err)
 	}
-	// the request and the Info that confirms it; the connection was used a moment ago, so no extra check:
-	if got := f.logged()[before:]; len(got) != 2 {
-		t.Errorf("requests = %q, want 2", got)
+	// the look at the folder, the request and the Info that confirms it; the connection was used a moment ago,
+	// so no extra check:
+	if got := f.logged()[before:]; len(got) != 3 {
+		t.Errorf("requests = %q, want 3", got)
 	}
 }
 

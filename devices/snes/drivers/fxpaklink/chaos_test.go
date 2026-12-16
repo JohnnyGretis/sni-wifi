@@ -281,3 +281,73 @@ func TestChaos(t *testing.T) {
 		t.Error(p)
 	}
 }
+
+// Closing a device while applications are using it must end every request quickly, leave no connection open
+// and no one waiting. Each round closes at another moment of the same busy mix.
+func TestCloseWhileBusy(t *testing.T) {
+	link := newFakeLink(t)
+	link.mu.Lock()
+	link.runExec = true
+	link.mu.Unlock()
+	goroutines := runtime.NumGoroutine()
+
+	for round := range 25 {
+		dev := newDevice(link.host())
+		ctx := context.Background()
+		var wg sync.WaitGroup
+		start := make(chan struct{})
+		use := func(f func()) {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				<-start
+				f()
+			}()
+		}
+		for range 3 {
+			use(func() {
+				for range 50 {
+					if _, err := dev.MultiReadMemory(ctx, devices.MemoryReadRequest{RequestAddress: pak(0x1000), Size: 64}); err != nil {
+						return
+					}
+				}
+			})
+		}
+		use(func() {
+			data := pattern(200_000)
+			_, _ = dev.PutFile(ctx, "/busy.sfc", uint32(len(data)), bytes.NewReader(data), nil)
+		})
+		use(func() {
+			_, _ = dev.MultiWriteMemory(ctx, devices.MemoryWriteRequest{RequestAddress: pak(0xF50010), Data: []byte{1, 2, 3, 4}})
+		})
+		use(func() { _, _ = dev.ReadDirectory(ctx, "/") })
+
+		close(start)
+		time.Sleep(time.Duration(round*3) * time.Millisecond)
+		closed := make(chan struct{})
+		go func() { _ = dev.Close(); close(closed) }()
+		finished := make(chan struct{})
+		go func() { wg.Wait(); close(finished) }()
+		for _, c := range []chan struct{}{closed, finished} {
+			select {
+			case <-c:
+			case <-time.After(10 * time.Second):
+				buf := make([]byte, 1<<20)
+				t.Fatalf("round %d: Close or a request does not end\n%s", round, buf[:runtime.Stack(buf, true)])
+			}
+		}
+		if _, err := dev.ReadDirectory(ctx, "/"); err == nil {
+			t.Fatalf("round %d: a closed device still works", round)
+		}
+	}
+
+	link.dropAll()
+	time.Sleep(300 * time.Millisecond)
+	if live := link.liveConnections(); live != 0 {
+		t.Errorf("%d connections are still open", live)
+	}
+	if now := runtime.NumGoroutine(); now > goroutines+8 {
+		buf := make([]byte, 1<<20)
+		t.Errorf("goroutines: %d before, %d after\n%s", goroutines, now, buf[:runtime.Stack(buf, true)])
+	}
+}

@@ -222,3 +222,33 @@ func setSilent(f *fakeLink, silent bool) {
 	f.silent = silent
 	f.mu.Unlock()
 }
+
+func TestInterruptedUploadIsNotified(t *testing.T) {
+	n := captureNotifications(t)
+	f, _, dev := testDevice(t)
+	f.mu.Lock()
+	f.chaos = func(opcode string) (bool, bool, time.Duration) { return opcode == "PutFile", false, 0 }
+	f.mu.Unlock()
+
+	data := pattern(300_000)
+	if _, err := dev.PutFile(context.Background(), "/games/zelda.sfc", uint32(len(data)), bytes.NewReader(data), nil); err == nil {
+		t.Fatal("PutFile() succeeded although the Link hung up")
+	}
+	got := n.waitFor(t, "The file was not sent completely", time.Second)
+	if !strings.Contains(got, "zelda.sfc") || !strings.Contains(got, "send it again") {
+		t.Errorf("notification %q does not name the file and say what to do", got)
+	}
+}
+
+func TestCancelledUploadIsNotNotified(t *testing.T) {
+	n := captureNotifications(t)
+	_, _, dev := testDevice(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	data := pattern(1000)
+	_, _ = dev.PutFile(ctx, "/a.sfc", uint32(len(data)), bytes.NewReader(data), nil)
+	if got := n.all(); len(got) != 0 {
+		t.Errorf("notifications = %q; the application gave up by itself", got)
+	}
+}

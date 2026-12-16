@@ -262,8 +262,12 @@ func (c *client) awaitRefusal() error {
 // error is only reported by closing the connection. The server runs requests one at a time, so a reply to
 // a later Info request proves the earlier commands were accepted.
 func (c *client) sync() error {
+	return c.syncWithin(syncTimeout)
+}
+
+// syncWithin is sync, with its own limit on the wait for the reply.
+func (c *client) syncWithin(timeout time.Duration) error {
 	sendErr := c.send("Info", spaceSNES)
-	timeout := syncTimeout
 	if sendErr != nil {
 		// the server may have refused the command and closed already; its reason may still be waiting.
 		timeout = time.Second
