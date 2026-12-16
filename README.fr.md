@@ -283,9 +283,10 @@ la même chose.
 
 ## Ce qui a été testé
 
-Matériel utilisé : sd2snes Mk.III, firmware 3.0.1 à 3.1b14, Link 1.0.0 à 1.1.0b18, Windows 11. La liste ci-dessous
-concerne Windows ; pour Linux, voir [Linux](#linux-expérimental). Pas encore essayée : la FX Pak Pro. Vos retours avec
-d'autres configurations sont bienvenus dans les [issues](https://github.com/JohnnyGretis/sni-wifi/issues).
+Matériel utilisé : sd2snes Mk.III, c'est-à-dire la FX Pak Pro (le même appareil sous deux noms), firmware 3.0.1 à
+3.1b16, Link 1.0.0 à 1.1.0b21, Windows 11. La liste ci-dessous concerne Windows ; pour Linux, voir
+[Linux](#linux-expérimental). Pas encore essayée : l'ancienne sd2snes Mk.II. Vos retours avec d'autres configurations
+sont bienvenus dans les [issues](https://github.com/JohnnyGretis/sni-wifi/issues).
 
 Pendant 71 minutes de lectures comme un tracker (environ 24 500 lectures, avec un overlay qui lisait en même temps),
 aucune lecture n'a échoué ; une lecture prenait d'habitude 55 ms, et quelques-unes 1 à 2 s quand le Wi-Fi lui-même
