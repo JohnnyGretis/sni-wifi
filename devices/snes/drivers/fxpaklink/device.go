@@ -40,6 +40,8 @@ type Device struct {
 	closed  bool
 	name    string   // device name as given by DeviceList
 	live    net.Conn // the connection of c, so that Close can end a request that is waiting on it
+	// cancelConnect ends the connection being made, so that Close does not wait for it.
+	cancelConnect context.CancelFunc
 }
 
 func newDevice(hostPort string) *Device {
@@ -127,18 +129,40 @@ func (d *Device) ensureConnected(ctx context.Context) (reused bool, err error) {
 	if d.c != nil {
 		return true, nil
 	}
-	c, name, err := connect(ctx, d.hostPort)
+	// Close must not wait for a connection that is still being made, nor let a request run on it afterwards:
+	connectCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	d.stateMu.Lock()
+	if d.closed {
+		d.stateMu.Unlock()
+		return false, devices.DeviceFatal(driverName+": device is closed", nil)
+	}
+	d.cancelConnect = cancel
+	d.stateMu.Unlock()
+
+	c, name, err := connect(connectCtx, d.hostPort)
+
+	d.stateMu.Lock()
+	d.cancelConnect = nil
+	closed := d.closed
+	if err == nil && !closed {
+		d.name = name
+		d.live = c.conn
+	}
+	d.stateMu.Unlock()
 	if err != nil {
+		if closed {
+			return false, devices.DeviceFatal(driverName+": device is closed", nil)
+		}
 		return false, err
+	}
+	if closed {
+		_ = c.Close()
+		return false, devices.DeviceFatal(driverName+": device is closed", nil)
 	}
 	d.c = c
 	c.heard = &d.heard
 	c.noteHeard()
-
-	d.stateMu.Lock()
-	d.name = name
-	d.live = c.conn
-	d.stateMu.Unlock()
 	return false, nil
 }
 
@@ -172,6 +196,10 @@ func (d *Device) doLocked(ctx context.Context, op string, repeatable bool, f fun
 		}
 		var reused bool
 		reused, err = d.ensureConnected(ctx)
+		if err != nil && d.IsClosed() {
+			d.drop()
+			return devices.DeviceFatal(driverName+": device is closed", nil)
+		}
 		if err == nil && reused && !repeatable && time.Since(d.lastUsed) >= idleProbeAfter {
 			stop := d.c.watch(ctx)
 			// the Link answers this at once, whatever else it does: only one that is gone stays silent.
@@ -287,10 +315,13 @@ func (d *Device) IsClosed() bool {
 func (d *Device) Close() error {
 	d.stateMu.Lock()
 	d.closed = true
-	live := d.live
+	live, cancelConnect := d.live, d.cancelConnect
 	d.stateMu.Unlock()
 	if live != nil {
 		_ = live.Close()
+	}
+	if cancelConnect != nil {
+		cancelConnect()
 	}
 
 	d.busy <- struct{}{}

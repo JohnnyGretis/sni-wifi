@@ -34,7 +34,8 @@ type fakeLink struct {
 	dirs       map[string]bool
 	log        []string
 	conns      []net.Conn
-	runExec    bool // whether the "console" runs code placed at $2C00
+	runExec    bool     // whether the "console" runs code placed at $2C00
+	routines   [][]byte // the code the "console" was asked to run, in order
 	execRuns   int
 	refusePut  string              // when set, PutFile is refused with this reason
 	live       int                 // connections open right now
@@ -253,6 +254,11 @@ func (f *fakeLink) serve(conn net.Conn) {
 			// the "console" runs the routine and frees the buffer:
 			if req.Opcode == "PutAddress" && req.Space == spaceCMD && num(0) == execBuffer && f.runExec {
 				f.execRuns++
+				code := make([]byte, execBufferSize)
+				for i := range code {
+					code[i] = f.cmd[execBuffer+uint32(i)]
+				}
+				f.routines = append(f.routines, code)
 				f.cmd[execBuffer] = 0
 			}
 			f.mu.Unlock()

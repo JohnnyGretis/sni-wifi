@@ -29,6 +29,11 @@ const (
 	// execBuffer is the block RAM in CMD space from which the cartridge's NMI hook runs code.
 	execBuffer     = 0x2C00
 	execBufferSize = 512
+
+	// the largest read that can be real: the address spaces are 16 MiB. A bigger one comes from a mistake, and
+	// its buffer alone could take all the memory of the computer.
+	maxReadSize      = 16 << 20
+	maxReadSizeTotal = 64 << 20
 )
 
 var (
@@ -178,6 +183,19 @@ func splitRanges(ranges []memRange, addr uint32, data []byte) []memRange {
 func (d *Device) MultiReadMemory(ctx context.Context, reads ...devices.MemoryReadRequest) ([]devices.MemoryReadResponse, error) {
 	rsp := make([]devices.MemoryReadResponse, len(reads))
 	var snes, cmd []memRange
+
+	total := 0
+	for _, read := range reads {
+		if read.Size > maxReadSize {
+			return nil, fmt.Errorf("%s: a read of %d bytes is larger than any address space (%d)", driverName, read.Size, maxReadSize)
+		}
+		if read.Size > 0 {
+			total += read.Size
+		}
+		if total > maxReadSizeTotal {
+			return nil, fmt.Errorf("%s: the reads ask for more than %d bytes together", driverName, maxReadSizeTotal)
+		}
+	}
 
 	for j, read := range reads {
 		deviceAddress, err := mapping.TranslateAddress(read.RequestAddress, sni.AddressSpace_FxPakPro)
@@ -349,10 +367,16 @@ func (d *Device) MultiWriteMemory(ctx context.Context, writes ...devices.MemoryW
 			if int(deviceAddress)+len(write.Data) > wramEnd {
 				return nil, fmt.Errorf("%s: write at $%06x runs past the end of WRAM", driverName, deviceAddress)
 			}
-			wram = append(wram, devices.MemoryWriteRequest{
-				RequestAddress: rsp[j].DeviceAddress,
-				Data:           write.Data,
-			})
+			// the copy runs inside one bank: past $xxFFFF it would wrap to the start of the same bank.
+			at, data := deviceAddress, write.Data
+			for len(data) > 0 {
+				n := min(len(data), 0x10000-int(at&0xFFFF))
+				piece := rsp[j].DeviceAddress
+				piece.Address = at
+				wram = append(wram, devices.MemoryWriteRequest{RequestAddress: piece, Data: data[:n]})
+				at += uint32(n)
+				data = data[n:]
+			}
 			continue
 		}
 
