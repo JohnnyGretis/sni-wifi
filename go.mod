@@ -6,6 +6,7 @@ toolchain go1.24.9
 
 require (
 	github.com/alttpo/observable v0.0.0-20210711210405-e5b91ea63352
+	github.com/alttpo/snes v0.0.0-20261116181553-d91674793906
 	github.com/alttpo/snes-devices v0.0.0-20261114222344-5b57803e09cb
 	github.com/alttpo/systray v1.12.2
 	github.com/fsnotify/fsnotify v1.9.0
@@ -16,10 +17,10 @@ require (
 	go.bug.st/serial v1.6.4
 	google.golang.org/grpc v1.76.0
 	google.golang.org/protobuf v1.36.10
+	golang.org/x/net v0.42.0
 )
 
 require (
-	github.com/alttpo/snes v0.0.0-20261116181553-d91674793906 // indirect
 	github.com/cenkalti/backoff/v4 v4.1.1 // indirect
 	github.com/creack/goselect v0.1.2 // indirect
 	github.com/desertbit/timer v0.0.0-20180107155436-c41aec40b27f // indirect
@@ -41,7 +42,6 @@ require (
 	github.com/subosito/gotenv v1.6.0 // indirect
 	go.uber.org/atomic v1.9.0 // indirect
 	go.uber.org/multierr v1.9.0 // indirect
-	golang.org/x/net v0.42.0 // indirect
 	golang.org/x/sys v0.34.0 // indirect
 	golang.org/x/text v0.27.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20250804133106-a7a43d27e69b // indirect

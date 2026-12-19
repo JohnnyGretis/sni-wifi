@@ -11,9 +11,11 @@ import (
 	"sni/cmd/sni/appversion"
 	"sni/cmd/sni/config"
 	"sni/cmd/sni/icon"
+	"sni/devices/snes/displayname"
 	"sni/util"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/alttpo/observable"
@@ -23,10 +25,49 @@ import (
 
 const maxItems = 10
 
+// maxStatusItems is how many lines of connection status the menu can show.
+const maxStatusItems = 4
+
 var (
 	deviceMenuItemsMu sync.Mutex
 	deviceMenuItems   [maxItems]*systray.MenuItem
 )
+
+var (
+	statusMu   sync.Mutex
+	statusFunc func() []string
+)
+
+// SetStatusFunc sets where the menu gets lines saying how a connection is doing, such as a Wi-Fi Link.
+func SetStatusFunc(f func() []string) {
+	statusMu.Lock()
+	defer statusMu.Unlock()
+	statusFunc = f
+}
+
+// updateStatus shows the status lines in the menu, and hides the unused ones.
+func (t *Tray) updateStatus(usbEnabled bool, descs []devices.DeviceDescriptor) {
+	statusMu.Lock()
+	f := statusFunc
+	statusMu.Unlock()
+
+	var wifi []string
+	if f != nil {
+		wifi = f()
+	}
+	lines := connectionLines(usbStatusLines(usbEnabled, descs, usbVersions.version), wifi, emulatorLines(descs, scriptHost))
+	for i, item := range t.statusItems {
+		if item == nil {
+			continue
+		}
+		if i < len(lines) {
+			item.SetTitle(lines[i])
+			item.Show()
+		} else {
+			item.Hide()
+		}
+	}
+}
 
 func Init() (err error) {
 	err = initConsole()
@@ -47,7 +88,7 @@ func UpdateDeviceList(deviceDescriptors []devices.DeviceDescriptor) {
 			continue
 		}
 
-		deviceMenuItems[i].SetTitle(desc.DisplayName)
+		deviceMenuItems[i].SetTitle(displayname.Of(desc))
 		deviceMenuItems[i].SetTooltip(desc.Kind)
 		// deviceMenuItems[i].Check()
 		deviceMenuItems[i].Show()
@@ -87,20 +128,57 @@ func ShowMessage(appName, title, msg string) {
 	)
 }
 
+var usbPresence usbWatch
+
+var usbVersions = usbFirmware{read: readFirmware}
+
+var menuReset = &resetter{confirm: confirmQuestion, detect: detectDevices, able: emulatorCanReset, open: openConsole, tell: Notify}
+
+// allowReset greys the reset items out when there is nothing they can act on.
+func (t *Tray) allowReset(descs []devices.DeviceDescriptor) {
+	if !canAskBeforeReset {
+		return
+	}
+	for item, kind := range map[*systray.MenuItem]resetKind{t.toMenu: resetToMenu, t.resetGame: resetGame} {
+		switch {
+		case item == nil:
+		case len(resettable(kind, descs, emulatorCanReset)) > 0:
+			item.Enable()
+		default:
+			item.Disable()
+		}
+	}
+}
+
+// running tells whether the tray icon is up, which a notification needs.
+var running atomic.Bool
+
+// Notify shows a notification on the desktop, once the tray icon is up.
+func Notify(title, msg string) {
+	if !running.Load() {
+		return
+	}
+	showNotification(title, msg)
+}
+
 func quitSystray() {
 	systray.Quit()
 }
 
 func trayExit() {
+	running.Store(false)
 	log.Println("tray: finished quitting")
 }
 
 type Tray struct {
 	versionMenuItem *systray.MenuItem
+	statusItems     [maxStatusItems]*systray.MenuItem
 
 	devicesMenu *systray.MenuItem
 	appsMenu    *systray.MenuItem
 
+	toMenu        *systray.MenuItem
+	resetGame     *systray.MenuItem
 	disconnectAll *systray.MenuItem
 
 	toggleVerbose      *systray.MenuItem
@@ -166,6 +244,13 @@ func (t *Tray) HandleNextAction() {
 		config.ReloadApps()
 		break
 
+	// asking and resetting take time, which the menu does not wait for:
+	case <-t.toMenu.ClickedCh:
+		go menuReset.run(resetToMenu)
+
+	case <-t.resetGame.ClickedCh:
+		go menuReset.run(resetGame)
+
 	case <-t.disconnectAll.ClickedCh:
 		for _, named := range devices.Drivers() {
 			log.Printf("%s: disconnecting all devices...\n", named.Name)
@@ -216,10 +301,26 @@ func (t *Tray) Init() {
 	t.versionMenuItem = systray.AddMenuItem(versionText, versionTooltip)
 	systray.AddSeparator()
 
+	for i := range t.statusItems {
+		t.statusItems[i] = systray.AddMenuItem("_", "State of the connection, as SNI last saw it")
+		t.statusItems[i].Disable()
+		t.statusItems[i].Hide()
+	}
+
 	t.devicesMenu = systray.AddMenuItem("Devices", "")
 	t.appsMenu = systray.AddMenuItem("Applications", "")
 	systray.AddSeparator()
 
+	if canAskBeforeReset {
+		// greyed out until a console is seen:
+		t.toMenu = systray.AddMenuItem(resetToMenu.name, "Take the console back to its menu")
+		t.toMenu.Disable()
+		t.resetGame = systray.AddMenuItem(resetGame.name, "Start the running game over")
+		t.resetGame.Disable()
+	} else {
+		t.toMenu = &systray.MenuItem{ClickedCh: make(chan struct{})}
+		t.resetGame = &systray.MenuItem{ClickedCh: make(chan struct{})}
+	}
 	t.disconnectAll = systray.AddMenuItem("Disconnect SNES", "Disconnect from all connected SNES devices")
 	systray.AddSeparator()
 
@@ -339,6 +440,7 @@ func trayStart() {
 	systray.SetIcon(icon.Data)
 
 	maintray.Init()
+	running.Store(true)
 
 	// Background thread to await on systray click actions:
 	go func() {
@@ -389,14 +491,27 @@ func trayStart() {
 
 func RefreshDeviceList() {
 	descriptors := make([]devices.DeviceDescriptor, 0, 10)
+	usbEnabled := false
 	for _, named := range devices.Drivers() {
+		if named.Name == "fxpakpro" {
+			usbEnabled = true
+		}
 		d, err := named.Driver.Detect()
 		if err != nil {
 			continue
+		}
+		if named.Name == "fxpakpro" {
+			usbVersions.update(d, time.Now())
+			if title, msg := usbPresence.update(d, time.Now()); title != "" {
+				log.Printf("tray: %s\n", title)
+				Notify(title, msg)
+			}
 		}
 
 		descriptors = append(descriptors, d...)
 	}
 
 	UpdateDeviceList(descriptors)
+	maintray.allowReset(descriptors)
+	maintray.updateStatus(usbEnabled, descriptors)
 }

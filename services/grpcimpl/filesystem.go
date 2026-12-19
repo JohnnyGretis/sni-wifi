@@ -3,15 +3,34 @@ package grpcimpl
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"github.com/alttpo/snes-devices/devices"
 	"github.com/alttpo/snes-devices/protos/sni"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"net/url"
+	"sni/services/transfers"
 )
 
 type DeviceFilesystem struct {
 	sni.UnimplementedDeviceFilesystemServer
+}
+
+// MethodRequestString keeps the content of a sent file out of the log, which a failed send would fill with the
+// whole game.
+func (d *DeviceFilesystem) MethodRequestString(method string, req interface{}) string {
+	if put, ok := req.(*sni.PutFileRequest); ok {
+		return fmt.Sprintf("uri:%q path:%q data:(%d bytes)", put.GetUri(), put.GetPath(), len(put.GetData()))
+	}
+	return fmt.Sprintf("%+v", req)
+}
+
+// MethodResponseString does the same for a file that was fetched.
+func (d *DeviceFilesystem) MethodResponseString(method string, rsp interface{}) string {
+	if get, ok := rsp.(*sni.GetFileResponse); ok {
+		return fmt.Sprintf("uri:%q path:%q size:%d data:(%d bytes)", get.GetUri(), get.GetPath(), get.GetSize(), len(get.GetData()))
+	}
+	return fmt.Sprintf("%+v", rsp)
 }
 
 func (d *DeviceFilesystem) ReadDirectory(ctx context.Context, request *sni.ReadDirectoryRequest) (grsp *sni.ReadDirectoryResponse, gerr error) {
@@ -160,14 +179,16 @@ func (d *DeviceFilesystem) PutFile(ctx context.Context, request *sni.PutFileRequ
 		return nil, status.Error(codes.Unimplemented, err.Error())
 	}
 
+	progress, done := transfers.Start(request.GetPath())
 	var n uint32
 	n, gerr = device.PutFile(
 		ctx,
 		request.GetPath(),
 		uint32(len(request.GetData())),
 		bytes.NewReader(request.GetData()),
-		nil,
+		progress,
 	)
+	done(gerr)
 	if gerr != nil {
 		return
 	}

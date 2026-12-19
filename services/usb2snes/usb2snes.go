@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"sni/cmd/sni/appversion"
 	"sni/cmd/sni/config"
+	"sni/services/transfers"
 	"sni/util"
 	"sni/util/hex"
 	"strconv"
@@ -191,6 +192,15 @@ serverLoop:
 			err = ws.WriteFrame(conn, ws.NewPongFrame(p))
 			if err != nil {
 				log.Printf("usb2snes: %s: error writing pong frame: %s\n", clientName, err)
+				break serverLoop
+			}
+			continue serverLoop
+		}
+		if hdr.OpCode == ws.OpPong {
+			// a pong that answers no ping is a heartbeat (RFC 6455, 5.5.3). .NET clients send one every 30
+			// seconds, which filled the log with "unexpected" frames:
+			if err = r.Discard(); err != nil {
+				log.Printf("usb2snes: %s: error discarding pong frame: %s\n", clientName, err)
 				break serverLoop
 			}
 			continue serverLoop
@@ -421,10 +431,11 @@ serverLoop:
 					Size: int(size),
 				})
 
-				// check if we need to know the memory mapping for this request:
+				// check if we need to know the memory mapping for this request (reqs holds only the reads that are not
+				// empty, so the one just added is the last of them, not number i):
 				if deviceMemoryMapping == sni.MemoryMapping_Unknown {
 					var requiresMemoryMapping bool
-					requiresMemoryMapping, err = device.RequiresMemoryMappingForAddress(context.Background(), reqs[i].RequestAddress)
+					requiresMemoryMapping, err = device.RequiresMemoryMappingForAddress(context.Background(), reqs[len(reqs)-1].RequestAddress)
 					if requiresMemoryMapping {
 						// need to know memory mapping of ROM:
 						deviceMemoryMapping, _, _, err = mapping.Detect(context.Background(), device, nil, nil)
@@ -782,9 +793,10 @@ serverLoop:
 			}
 			size := uint32(size64)
 
-			var progress devices.ProgressReportFunc = nil
-			if config.VerboseLogging {
-				progress = func(current uint32, total uint32) {
+			track, done := transfers.Start(cmd.Operands[0])
+			progress := func(current uint32, total uint32) {
+				track(current, total)
+				if config.VerboseLogging {
 					log.Printf("usb2snes: %s: %s: progress $%08x/$%08x\n", clientName, cmd.Opcode, current, total)
 				}
 			}
@@ -792,6 +804,7 @@ serverLoop:
 			var n uint32
 			wsr := &wsReader{r}
 			n, err = device.PutFile(context.Background(), cmd.Operands[0], size, wsr, progress)
+			done(err)
 			if err != nil {
 				log.Printf("usb2snes: %s: %s error: %s\n", clientName, cmd.Opcode, err)
 				break serverLoop
