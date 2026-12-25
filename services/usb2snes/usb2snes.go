@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"path"
 	"sni/cmd/sni/appversion"
 	"sni/cmd/sni/config"
 	"sni/services/transfers"
@@ -84,36 +85,57 @@ func listenHttp(listenAddr string) {
 	log.Printf("usb2snes: exit listenHttp: %v\n", err)
 }
 
+// wsReader reads the data that follows a command. The protocol only says how many bytes there are: a client may
+// send them in any number of messages, and its websocket library may put a ping or a pong between two of them.
 type wsReader struct {
-	r *wsutil.Reader
+	r    *wsutil.Reader
+	left int64 // how much is still to come
+	err  error // why the rest will not come
 }
 
+// Read gives io.EOF at the end of the data, and also when the client leaves before that end: the USB driver then
+// completes the transfer with zeros, which the cartridge needs before it can do anything else. err tells the two
+// apart.
 func (w *wsReader) Read(p []byte) (n int, err error) {
-	n, err = w.r.Read(p)
-	// if we need to advance frame to continue reading, do so:
-	if err == wsutil.ErrNoFrameAdvance {
-		var hdr ws.Header
-		hdr, err = w.r.NextFrame()
-		if err != nil {
-			return
+	if w.left == 0 || w.err != nil {
+		return 0, io.EOF
+	}
+	p = p[:min(int64(len(p)), w.left)]
+	for n == 0 && len(p) > 0 {
+		n, err = w.r.Read(p)
+		if err == io.EOF {
+			// the end of a message, not of the data:
+			err = nil
 		}
-		if hdr.OpCode == ws.OpClose {
+		if err == wsutil.ErrNoFrameAdvance {
+			err = w.nextMessage()
+		}
+		if err != nil {
+			w.err = fmt.Errorf("the application did not send all the data: %w", err)
 			return n, io.EOF
 		}
+	}
+	w.left -= int64(n)
+	return n, nil
+}
 
-		// we must read here to fulfill the original request:
-		if n == 0 {
-			n, err = w.r.Read(p)
+// nextMessage goes on to the next message that has data.
+func (w *wsReader) nextMessage() error {
+	for {
+		hdr, err := w.r.NextFrame()
+		if err != nil {
+			return err
 		}
-		return
+		if hdr.OpCode == ws.OpText {
+			return errors.New("it sent another command")
+		}
+		if !hdr.OpCode.IsControl() {
+			return nil
+		}
+		if err = w.r.OnIntermediate(hdr, w.r); err != nil {
+			return err
+		}
 	}
-
-	// clear EOF error when reading to the end of the frame:
-	if err == io.EOF && n > 0 {
-		err = nil
-	}
-
-	return
 }
 
 type wsWriter struct {
@@ -153,6 +175,8 @@ func WebsocketHandler(rw http.ResponseWriter, req *http.Request) {
 
 	// setup general readers, writers and JSON encoders, decoders:
 	r := wsutil.NewReader(conn, ws.StateServerSide)
+	// answers the pings that come in the middle of a message or of the data of a command:
+	r.OnIntermediate = wsutil.ControlFrameHandler(conn, ws.StateServerSide)
 	wb := wsutil.NewWriter(conn, ws.StateServerSide, ws.OpBinary)
 	wj := wsutil.NewWriter(conn, ws.StateServerSide, ws.OpText)
 	je := json.NewEncoder(wj)
@@ -574,13 +598,9 @@ serverLoop:
 					}
 				}
 
-				var n int
-				wsr := &wsReader{r: r}
-				n, err = wsr.Read(reqs[i].Data)
-				_ = n
-				// log.Printf("usb2snes: %s: %s read()[%d/%d]: read %d bytes; expected %d\n", clientName, cmd.Opcode, i+1, reqCount, n, size)
-				if err != nil && err != io.EOF {
-					log.Printf("usb2snes: %s: %s read()[%d/%d]: %s\n", clientName, cmd.Opcode, i+1, reqCount, err)
+				wsr := &wsReader{r: r, left: int64(size)}
+				if _, err = io.ReadFull(wsr, reqs[i].Data); err != nil {
+					log.Printf("usb2snes: %s: %s read()[%d/%d]: %s\n", clientName, cmd.Opcode, i+1, reqCount, wsr.err)
 					break serverLoop
 				}
 			}
@@ -802,8 +822,14 @@ serverLoop:
 			}
 
 			var n uint32
-			wsr := &wsReader{r}
+			wsr := &wsReader{r: r, left: int64(size)}
 			n, err = device.PutFile(context.Background(), cmd.Operands[0], size, wsr, progress)
+			if err == nil && wsr.err != nil {
+				// a file completed by the driver is not the file that was to be sent:
+				err = wsr.err
+				transfers.Tell("The file was not sent completely",
+					fmt.Sprintf("The transfer of %s was interrupted. The file on the card may be incomplete: send it again.", path.Base(cmd.Operands[0])))
+			}
 			done(err)
 			if err != nil {
 				log.Printf("usb2snes: %s: %s error: %s\n", clientName, cmd.Opcode, err)
