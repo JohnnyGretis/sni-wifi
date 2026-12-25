@@ -1,7 +1,8 @@
 package fxpaklink
 
-// Windows and macOS resolve ".local" names by themselves. Linux does it only through system libraries that a
-// binary built without cgo cannot use, so the driver asks the network itself when the normal lookup fails.
+// The driver asks the network itself for ".local" names (multicast DNS). Windows and macOS can do it for
+// applications, but Windows takes several seconds the first time, and Linux does it only through system libraries
+// that a binary built without cgo cannot use.
 
 import (
 	"context"
@@ -18,6 +19,9 @@ import (
 var (
 	mdnsGroup   = &net.UDPAddr{IP: net.IPv4(224, 0, 0, 251), Port: 5353}
 	mdnsTimeout = 3 * time.Second
+	// a query is lost now and then, as Wi-Fi does not send multicasts again. RFC 6762 asks for a second at least
+	// before repeating it.
+	mdnsRepeat = time.Second
 )
 
 // unicastReply is the bit of the question class that asks for an answer sent directly to the asker.
@@ -54,8 +58,8 @@ func rememberedAddress(hostPort string) (string, bool) {
 	return addr, ok
 }
 
-// dialHost dials the address a name was last reached at, then like net.Dialer, then for ".local" names with
-// multicast DNS.
+// dialHost dials the address a name was last reached at, and looks the name up when there is none or when it does
+// not work any more.
 func dialHost(ctx context.Context, network, address string) (net.Conn, error) {
 	var d net.Dialer
 	if addr, ok := rememberedAddress(address); ok {
@@ -111,22 +115,80 @@ func addressMoved(ctx context.Context, hostPort, addr string) bool {
 	return true
 }
 
+// systemLookupAfter is how long the driver's own lookup has to succeed before the system is asked as well.
+var systemLookupAfter = 300 * time.Millisecond
+
 func dialByName(ctx context.Context, d *net.Dialer, network, address string) (net.Conn, error) {
-	conn, err := d.DialContext(ctx, network, address)
-	var dnsErr *net.DNSError
-	if err == nil || !errors.As(err, &dnsErr) {
-		return conn, err
+	bySystem := func(ctx context.Context) (net.Conn, error) { return d.DialContext(ctx, network, address) }
+
+	host, port, err := net.SplitHostPort(address)
+	if err != nil || !strings.HasSuffix(strings.ToLower(strings.TrimSuffix(host, ".")), ".local") {
+		return bySystem(ctx)
+	}
+	byMulticast := func(ctx context.Context) (net.Conn, error) {
+		ip, err := lookupMDNS(ctx, host, mdnsGroup, localAddresses())
+		if err != nil {
+			return nil, err
+		}
+		return d.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+	}
+	return dialEither(ctx, systemLookupAfter, byMulticast, bySystem)
+}
+
+// dialEither returns the connection that first or second makes, whichever is there sooner. second starts when
+// first fails, or has taken longer than wait. When both fail, the error is that of second.
+func dialEither(ctx context.Context, wait time.Duration, first, second func(context.Context) (net.Conn, error)) (net.Conn, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	made := make(chan net.Conn)
+	dial := func(by func(context.Context) (net.Conn, error)) error {
+		conn, err := by(ctx)
+		if err != nil {
+			return err
+		}
+		select {
+		case made <- conn:
+		case <-ctx.Done():
+			// the other one was faster, or nobody waits any more
+			_ = conn.Close()
+		}
+		return nil
 	}
 
-	host, port, splitErr := net.SplitHostPort(address)
-	if splitErr != nil || !strings.HasSuffix(strings.ToLower(strings.TrimSuffix(host, ".")), ".local") {
+	firstFailed := make(chan struct{})
+	bothFailed := make(chan error, 1)
+	go func() {
+		if dial(first) != nil {
+			close(firstFailed)
+		}
+	}()
+	go func() {
+		timer := time.NewTimer(wait)
+		defer timer.Stop()
+		select {
+		case <-firstFailed:
+		case <-timer.C:
+		case <-ctx.Done():
+			return
+		}
+		if err := dial(second); err != nil {
+			select {
+			case <-firstFailed:
+				bothFailed <- err
+			case <-ctx.Done():
+			}
+		}
+	}()
+
+	select {
+	case conn := <-made:
+		return conn, nil
+	case err := <-bothFailed:
 		return nil, err
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
-	ip, mdnsErr := lookupMDNS(ctx, host, mdnsGroup, localAddresses())
-	if mdnsErr != nil {
-		return nil, err
-	}
-	return d.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
 }
 
 // localAddresses lists the IPv4 address of every network the computer can multicast on.
@@ -209,11 +271,18 @@ func lookupMDNS(ctx context.Context, name string, to *net.UDPAddr, from []net.IP
 		}()
 	}
 
-	for waiting := len(sockets); waiting > 0; waiting-- {
+	repeat := time.NewTicker(mdnsRepeat)
+	defer repeat.Stop()
+	for waiting := len(sockets); waiting > 0; {
 		select {
 		case ip := <-found:
 			return ip, nil
 		case <-done:
+			waiting--
+		case <-repeat.C:
+			for _, s := range sockets {
+				_, _ = s.WriteToUDP(query, to)
+			}
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}

@@ -96,9 +96,39 @@ func readRanges(c *client, space string, ranges []memRange) error {
 	return readPipelined(c, readRequests(nil, space, ranges))
 }
 
-// The Link takes about 50 ms to answer any request, but answers requests that arrive together in about that
-// same time, so reads are sent ahead of their replies. The window keeps the replies in flight small enough
-// that the Link is never left waiting for room to send while we are still sending.
+// takes says whether the ranges of other fit in the same USB transaction as those of r.
+func (r readRequest) takes(other readRequest) bool {
+	large := func(m memRange) bool { return len(m.data) > maxRangeSize }
+	return r.space == other.space && len(r.batch)+len(other.batch) <= maxRanges &&
+		!slices.ContainsFunc(r.batch, large) && !slices.ContainsFunc(other.batch, large)
+}
+
+// pack lists the requests of jobs, with the small ones of different applications put together in one GetAddress:
+// the cartridge answers eight ranges in about the same time as one. A request is never cut in two, and those of
+// one application stay in their order.
+func pack(jobs []*readJob) []readRequest {
+	var packed []readRequest
+	for _, job := range jobs {
+		at := 0
+		for _, r := range job.reqs {
+			for at < len(packed) && !packed[at].takes(r) {
+				at++
+			}
+			if at == len(packed) {
+				packed = append(packed, readRequest{space: r.space})
+			}
+			// the batch grows in an array of its own, so the job stays as it is and can be run again alone:
+			packed[at].batch = append(packed[at].batch, r.batch...)
+			packed[at].total += r.total
+		}
+	}
+	return packed
+}
+
+// The Link takes some time to answer any request (about 50 ms before its version 1.1.0b23, about 5 ms since), but
+// answers requests that arrive together sooner than one after the other, so reads are sent ahead of their
+// replies. The window keeps the replies in flight small enough that the Link is never left waiting for room to
+// send while we are still sending.
 const (
 	maxInFlight      = 8
 	maxInFlightBytes = 16 << 10
@@ -235,8 +265,8 @@ func (d *Device) MultiReadMemory(ctx context.Context, reads ...devices.MemoryRea
 }
 
 // readJob is a read waiting for the connection. Applications poll memory all the time (LiveSplit about 30
-// times a second), and their reads are sent together: each one then costs a share of the Link's delay
-// instead of all of it.
+// times a second), and their reads are sent together, the small ones even in the same requests (see pack): each
+// one then costs a share of the Link's delay instead of all of it.
 type readJob struct {
 	reqs []readRequest
 	done chan error // receives the result once
@@ -319,10 +349,7 @@ func (d *Device) readRound(ctx context.Context) {
 
 // readJobs runs the reads of jobs in one exchange. refused says the Link turned it down.
 func (d *Device) readJobs(ctx context.Context, jobs []*readJob) (refused bool, err error) {
-	var all []readRequest
-	for _, job := range jobs {
-		all = append(all, job.reqs...)
-	}
+	all := pack(jobs)
 	err = d.doLocked(ctx, "read memory", true, func(c *client) error {
 		err := readPipelined(c, all)
 		refused = isRefusal(err)

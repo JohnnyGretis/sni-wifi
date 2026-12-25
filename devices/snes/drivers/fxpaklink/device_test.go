@@ -42,7 +42,7 @@ type fakeLink struct {
 	noCart     bool                // when set, DeviceList is empty, as while the console starts
 	silent     bool                // when set, reads and device lists get no answer, as from a Link that was unplugged
 	damage     func([]byte) []byte // when set, changes each file as it is written to the card
-	refuseAddr string              // when set, memory requests starting at this address are refused
+	refuseAddr string              // when set, memory requests with a range at this address are refused
 	refuseGet  string              // when set, GetFile is refused with this reason
 	slowGet    time.Duration       // when set, a file is sent in three parts this far apart, with a ping
 	// chaos, when set, is asked about each request: to hang up before answering, to ignore it, or to wait first.
@@ -207,7 +207,7 @@ func (f *fakeLink) serve(conn net.Conn) {
 			text("3.0", "SD2SNES", "/games/test.sfc", "FEAT_MSU1")
 		case "GetAddress", "PutAddress":
 			f.mu.Lock()
-			bad := f.refuseAddr != "" && o[0] == f.refuseAddr
+			bad := f.refuseAddr != "" && slices.Contains(o, f.refuseAddr)
 			f.mu.Unlock()
 			if bad {
 				refuse("bad address")
@@ -562,6 +562,48 @@ func TestDetectDoesNotBlockOnASlowLink(t *testing.T) {
 			break
 		}
 	}
+}
+
+func TestDetectWaitsOnceForAnAbsentLink(t *testing.T) {
+	// a server that accepts connections but never completes the handshake, as slow as a link that is not there:
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+
+	oldFirst, oldAbsent, oldRefresh, oldProbe, oldMissing := firstWait, absentWait, refreshWait, probeTimeout, missingTTL
+	firstWait, absentWait, refreshWait, probeTimeout, missingTTL = 400*time.Millisecond, 200*time.Millisecond, time.Hour, time.Second, 0
+	d := newDriver([]string{ln.Addr().String()})
+	probing := func() bool {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		state := d.states[ln.Addr().String()]
+		return state != nil && state.running != nil
+	}
+	finish := func() {
+		for deadline := time.Now().Add(5 * time.Second); probing() && time.Now().Before(deadline); {
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+	defer func() {
+		finish()
+		firstWait, absentWait, refreshWait, probeTimeout, missingTTL = oldFirst, oldAbsent, oldRefresh, oldProbe, oldMissing
+	}()
+	detect := func(what string, from, to time.Duration) {
+		t.Helper()
+		start := time.Now()
+		devs, err := d.Detect()
+		if took := time.Since(start); err != nil || len(devs) != 0 || took < from || took > to {
+			t.Errorf("%s: %v, %v after %v; want it after %v to %v", what, devs, err, took, from, to)
+		}
+	}
+
+	detect("the first request", 350*time.Millisecond, 700*time.Millisecond)
+	detect("one that comes during the first probe", 0, 150*time.Millisecond)
+	finish()
+	detect("the one that starts the next probe", 150*time.Millisecond, 390*time.Millisecond)
+	detect("one that comes during that probe", 0, 150*time.Millisecond)
 }
 
 func TestFetchFields(t *testing.T) {

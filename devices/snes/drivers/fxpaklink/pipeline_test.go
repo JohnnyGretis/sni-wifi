@@ -3,8 +3,10 @@ package fxpaklink
 import (
 	"context"
 	"encoding/json"
+	"math/rand"
 	"net"
 	"net/url"
+	"reflect"
 	"strconv"
 	"sync"
 	"testing"
@@ -173,5 +175,118 @@ func TestManyRangesAreSentWithoutWaiting(t *testing.T) {
 	// 4 requests one after the other would take 4 delays:
 	if limit := 2 * delay; took > limit {
 		t.Errorf("32 ranges took %v, want under %v", took, limit)
+	}
+}
+
+func TestSmallReadsOfSeveralApplicationsShareRequests(t *testing.T) {
+	host, requests := slowLink(t, 0)
+	dev := newDevice(host)
+	defer dev.Close()
+
+	dev.busy <- struct{}{} // so that all the applications wait for the same round
+	var wg sync.WaitGroup
+	for app := range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			addr := uint32(0xF50000 + app*0x11)
+			rsp, err := dev.MultiReadMemory(context.Background(),
+				devices.MemoryReadRequest{RequestAddress: pak(addr), Size: 2},
+				devices.MemoryReadRequest{RequestAddress: pak(addr + 5), Size: 1})
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			if a, b := rsp[0].Data, rsp[1].Data; a[0] != byte(addr) || a[1] != byte(addr+1) || b[0] != byte(addr+5) {
+				t.Errorf("application %d got % x and % x for $%06X", app, a, b, addr)
+			}
+		}()
+	}
+	for waiting := 0; waiting < 8; time.Sleep(time.Millisecond) {
+		dev.readMu.Lock()
+		waiting = len(dev.readQueue)
+		dev.readMu.Unlock()
+	}
+	dev.unlock()
+	wg.Wait()
+
+	if n := requests(); n != 2 {
+		t.Errorf("16 small ranges took %d requests, want 2", n)
+	}
+}
+
+func TestPack(t *testing.T) {
+	r := rand.New(rand.NewSource(1))
+	for range 2000 {
+		jobs := make([]*readJob, 1+r.Intn(6))
+		kept := make([][]readRequest, len(jobs)) // what the jobs were before
+		addr := uint32(0)                        // different for every range, to recognize it
+		for i := range jobs {
+			var reqs []readRequest
+			for range 1 + r.Intn(3) {
+				ranges := make([]memRange, 1+r.Intn(12))
+				for k := range ranges {
+					size := 1 + r.Intn(maxRangeSize)
+					if r.Intn(10) == 0 {
+						size += maxRangeSize
+					}
+					addr++
+					ranges[k] = memRange{addr, make([]byte, size)}
+				}
+				reqs = readRequests(reqs, []string{spaceSNES, spaceCMD}[r.Intn(2)], ranges)
+			}
+			jobs[i] = &readJob{reqs: reqs}
+			for _, q := range reqs {
+				q.batch = append([]memRange(nil), q.batch...)
+				kept[i] = append(kept[i], q)
+			}
+		}
+
+		packed := pack(jobs)
+
+		at := map[uint32]int{} // the request each range went into
+		for i, p := range packed {
+			total, large := 0, false
+			for _, m := range p.batch {
+				at[m.addr] = i
+				total += len(m.data)
+				large = large || len(m.data) > maxRangeSize
+			}
+			if len(p.batch) > maxRanges || p.total != total {
+				t.Fatalf("a request of %d ranges, %d bytes counted as %d", len(p.batch), total, p.total)
+			}
+			if large {
+				alone := false
+				for _, job := range jobs {
+					for _, q := range job.reqs {
+						alone = alone || reflect.DeepEqual(p, q)
+					}
+				}
+				if !alone {
+					t.Fatal("a large range was put together with those of another request")
+				}
+			}
+		}
+		if len(at) != int(addr) {
+			t.Fatalf("%d ranges of %d are read", len(at), addr)
+		}
+		for i, job := range jobs {
+			if !reflect.DeepEqual(job.reqs, kept[i]) {
+				t.Fatal("a job was changed: it could not be run again alone")
+			}
+			last := 0
+			for _, q := range job.reqs {
+				where := at[q.batch[0].addr]
+				if where < last {
+					t.Fatal("an application's reads are out of order")
+				}
+				last = where
+				for _, m := range q.batch {
+					if at[m.addr] != where || packed[where].space != q.space {
+						t.Fatal("a request was cut in two, or put in the other space")
+					}
+				}
+			}
+		}
 	}
 }

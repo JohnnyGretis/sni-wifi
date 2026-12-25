@@ -27,13 +27,16 @@ const (
 )
 
 var (
-	// the first lookup of an mDNS name takes several seconds on some systems (over 4 s measured on Windows),
-	// so a probe is given much longer than Detect is willing to wait for it.
+	// where the driver's own lookup of the name does not work, that of the system may take several seconds the
+	// first time (over 4 s measured on Windows), so a probe is given much longer than Detect is willing to wait
+	// for it.
 	probeTimeout = 10 * time.Second
-	// how long Detect waits for the very first probe of a host, and for later ones. A probe that takes
-	// longer carries on, and its result is reported by a later Detect.
-	firstWait   = 6 * time.Second
+	// how long Detect waits for a probe, from the start of that probe: the very first one of a host, one of a
+	// link that was there the last time, and one of a link that was not. A link that is there answers within a
+	// fraction of a second. A probe that takes longer carries on, and its result is reported by a later Detect.
+	firstWait   = 2 * time.Second
 	refreshWait = 700 * time.Millisecond
+	absentWait  = 400 * time.Millisecond
 	// how long a detection result is reused. Applications ask for the device list often, and a link that is
 	// absent costs a connection attempt each time. A console that is starting, or a Link that is busy, says
 	// it has no cartridge for a moment: an application that asks then finds nothing, so look again soon.
@@ -66,6 +69,7 @@ type hostState struct {
 	known   bool
 	result  probeResult
 	running chan struct{} // closed when the probe in progress ends, nil when there is none
+	started time.Time     // when the last probe started
 
 	// lostGen counts changes of presence, so a wait to report a lost console is abandoned when it comes back.
 	lostGen   int
@@ -152,7 +156,7 @@ func (d *Driver) check(host string) probeResult {
 
 	if state.running == nil {
 		done := make(chan struct{})
-		state.running = done
+		state.running, state.started = done, time.Now()
 		go func() {
 			result := d.probe(host)
 
@@ -175,7 +179,11 @@ func (d *Driver) check(host string) probeResult {
 	done, wait := state.running, refreshWait
 	if !state.known {
 		wait = firstWait
+	} else if !state.result.found {
+		wait = absentWait
 	}
+	// a request that comes later has that much less to wait: a link that did not answer by then is not there
+	wait -= time.Since(state.started)
 	d.mu.Unlock()
 
 	select {
