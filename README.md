@@ -101,6 +101,8 @@ Good to know:
 * Your computer must be on the **same home network** as the Link. Guest networks often block this.
 * If the Link knows no network, after about 30 s it creates its own, named `sd2snes-XXXX`. Connect a phone to it and
   open `http://192.168.4.1` to set up your Wi-Fi.
+* Keep the Link up to date, from the console: **Main menu › Link › Firmware updates**. With Link 1.1.0 or newer, reading
+  the memory is much faster.
 
 ## Running SNI Wi-Fi
 
@@ -110,10 +112,10 @@ On the [releases page](https://github.com/JohnnyGretis/sni-wifi/releases/latest)
 
 | Your computer | File |
 | --- | --- |
-| **Windows** 64-bit | `sni-wifi-v0.1.3-windows-amd64.zip` |
-| **Linux** PC with a desktop (experimental) | `sni-wifi-v0.1.3-linux-amd64.tar.xz` |
-| **Linux** PC, terminal only (experimental) | `sni-wifi-v0.1.3-linux-amd64-notray.tar.xz` |
-| **Linux** ARM 64-bit board, no file manager (experimental) | `sni-wifi-v0.1.3-linux-arm64.tar.xz` or `...-arm64-notray.tar.xz` |
+| **Windows** 64-bit | `sni-wifi-v0.1.4-windows-amd64.zip` |
+| **Linux** PC with a desktop (experimental) | `sni-wifi-v0.1.4-linux-amd64.tar.xz` |
+| **Linux** PC, terminal only (experimental) | `sni-wifi-v0.1.4-linux-amd64-notray.tar.xz` |
+| **Linux** ARM 64-bit board, no file manager (experimental) | `sni-wifi-v0.1.4-linux-arm64.tar.xz` or `...-arm64-notray.tar.xz` |
 
 Nothing to install: extract, then run `sni.exe` (Windows) or `./sni` (Linux).
 
@@ -125,8 +127,8 @@ Nothing to install: extract, then run `sni.exe` (Windows) or `./sni` (Linux).
 4. An icon appears near the clock. In its **Devices** menu, the cartridge shows up as
    `FX Pak Pro Wi-Fi (sd2snes.local:23074)`. Use **Refresh** if needed.
 
-There is nothing to configure in SNI: the Link is found by its name. The first detection can take a few seconds, and
-after the console is switched off and on it comes back on its own after a short wait.
+There is nothing to configure in SNI: the Link is found by its name, usually in less than a second. After the console is
+switched off and on, it comes back on its own after a short wait.
 
 ### The tray menu
 
@@ -184,10 +186,12 @@ notifications on a Linux desktop, ARM boards and the USB cable on Linux have not
 | [PopTracker](https://github.com/black-sliver/PopTracker) (auto-tracking) | Nothing special |
 | [EmoTracker](https://github.com/EmoTracker-Community/EmoTracker) (auto-tracking) | Provider **SNI**, Address Space **SnesABus**, Memory Mapping **Auto** ([details](#emotracker-settings)) |
 | [Muffins ALttPR tracker](https://alttprtracker.mfns.dev/) (web, in Chrome, Edge, Firefox or Brave) | Keep Host `localhost` ([details](#muffins-tracker-settings)) |
+| [LiveSplit](https://livesplit.org/) (autosplitter) | Nothing special |
 | [Archipelago](https://archipelago.gg/) SNI Client | Use this `sni.exe` in Archipelago's `SNI` folder ([details](#archipelago)) |
 | `manage_files` and `send_file` (included) | Nothing special |
 
-These were tried on real hardware, on Windows. Other applications that work with SNI should work too.
+These were tried on real hardware, on Windows. Other applications that work with SNI should work too, and you can use
+several at the same time.
 
 ### EmoTracker settings
 
@@ -306,13 +310,15 @@ same.
 
 ## What was tested
 
-Hardware used: sd2snes Mk.III, which is the FX Pak Pro (the same device under two names), firmware 3.0.1 to 3.1b16,
-Link 1.0.0 to 1.1.0b21, Windows 11. The list below is for Windows; for Linux, see [Linux](#linux-experimental). Not
+Hardware used: sd2snes Mk.III, which is the FX Pak Pro (the same device under two names), firmware 3.0.1 to 3.1,
+Link 1.0.0 to 1.1.0, Windows 11. The list below is for Windows; for Linux, see [Linux](#linux-experimental). Not
 tried yet: the older sd2snes Mk.II. Reports from other setups are welcome in the [issues](https://github.com/JohnnyGretis/sni-wifi/issues).
 
-Over 71 minutes of reading like a tracker (about 24,500 reads, with an overlay reading at the same time), no read
-failed; a read usually took 55 ms, and a few took 1 to 2 s when the Wi-Fi itself slowed down. A whole 4 MiB ROM read
-back from the cartridge was identical to the file.
+A whole two-hour game of *A Link to the Past* (a randomizer with MSU-1 music) was played over Wi-Fi with EmoTracker,
+LiveSplit and an OBS overlay connected at the same time, through Link 1.1.0. A read usually took about 10 ms, the game
+stayed at 60 frames per second, and LiveSplit stopped by itself at the end. Now and then there is a pause of about half
+a second; once, everything waited 2 s, then went on by itself. A whole 4 MiB ROM read back from the cartridge was
+identical to the file.
 
 Reading all 128 KiB of work RAM took about 0.5 s. A 2 MiB file was sent at about 600 KiB/s and read back, identical,
 at about 550 KiB/s; speed depends on your Wi-Fi.
@@ -331,12 +337,13 @@ at about 550 KiB/s; speed depends on your Wi-Fi.
 | Send and boot a ROM with `send_file` | not covered | yes |
 | Memory writes during a game (WRAM) | yes | yes |
 | Save RAM writes | yes | yes |
-| SNI gRPC and usb2snes interfaces | not covered | yes |
+| SNI gRPC and usb2snes interfaces | usb2snes only: memory writes and uploads | yes |
+| Several applications at the same time (tracker, autosplitter, overlay) | yes | yes |
 | Archipelago SNI Client (*A Link to the Past*, one and two players): checks read, items sent and received | not covered | yes |
 | Reconnects after the console is switched off and on | dropped connection only | yes, after a short wait |
 | Link unplugged during a game, then plugged back | silent link | yes: reads fail after 5 s, everything resumes about 13 s after the Link is back on Wi-Fi |
 | Notifications (file refused, console lost and found) | yes | yes |
-| The original USB connection (detection, file listing) | not covered | yes |
+| The original USB connection (detection, memory, files) | not covered | yes |
 | Move to another folder | refused | **not possible** |
 
 </details>

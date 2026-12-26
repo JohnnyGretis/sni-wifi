@@ -106,6 +106,8 @@ Bon à savoir :
   souvent.
 * Si le Link ne connaît aucun réseau, après environ 30 s il en crée un, nommé `sd2snes-XXXX`. Connectez-y un
   téléphone et ouvrez `http://192.168.4.1` pour configurer votre Wi-Fi.
+* Gardez le Link à jour, à partir de la console : **Menu principal › Link › Mises à jour du firmware**. Avec le Link
+  1.1.0 ou plus récent, la lecture de la mémoire est beaucoup plus rapide.
 * Le menu de la console peut être en français : option **Language** dans le menu.
 
 ## Lancer SNI Wi-Fi
@@ -116,10 +118,10 @@ Sur la [page des versions](https://github.com/JohnnyGretis/sni-wifi/releases/lat
 
 | Votre ordinateur | Fichier |
 | --- | --- |
-| **Windows** 64 bits | `sni-wifi-v0.1.3-windows-amd64.zip` |
-| **Linux** PC avec bureau (expérimental) | `sni-wifi-v0.1.3-linux-amd64.tar.xz` |
-| **Linux** PC, terminal seulement (expérimental) | `sni-wifi-v0.1.3-linux-amd64-notray.tar.xz` |
-| **Linux** carte ARM 64 bits, sans gestionnaire de fichiers (expérimental) | `sni-wifi-v0.1.3-linux-arm64.tar.xz` ou `...-arm64-notray.tar.xz` |
+| **Windows** 64 bits | `sni-wifi-v0.1.4-windows-amd64.zip` |
+| **Linux** PC avec bureau (expérimental) | `sni-wifi-v0.1.4-linux-amd64.tar.xz` |
+| **Linux** PC, terminal seulement (expérimental) | `sni-wifi-v0.1.4-linux-amd64-notray.tar.xz` |
+| **Linux** carte ARM 64 bits, sans gestionnaire de fichiers (expérimental) | `sni-wifi-v0.1.4-linux-arm64.tar.xz` ou `...-arm64-notray.tar.xz` |
 
 Rien à installer : décompressez, puis lancez `sni.exe` (Windows) ou `./sni` (Linux).
 
@@ -131,8 +133,8 @@ Rien à installer : décompressez, puis lancez `sni.exe` (Windows) ou `./sni` (L
 4. Une icône apparaît près de l'horloge. Dans son menu **Devices**, la cartouche s'affiche sous
    `FX Pak Pro Wi-Fi (sd2snes.local:23074)`. Utilisez **Refresh** au besoin.
 
-Il n'y a rien à configurer dans SNI : le Link est trouvé par son nom. La première détection peut prendre quelques
-secondes, et après avoir éteint et rallumé la console, elle revient toute seule après une courte attente.
+Il n'y a rien à configurer dans SNI : le Link est trouvé par son nom, d'habitude en moins d'une seconde. Après avoir
+éteint et rallumé la console, elle revient toute seule après une courte attente.
 
 ### Le menu de l'icône
 
@@ -193,11 +195,12 @@ pas été essayés.
 | [PopTracker](https://github.com/black-sliver/PopTracker) (suivi automatique) | Rien de spécial |
 | [EmoTracker](https://github.com/EmoTracker-Community/EmoTracker) (suivi automatique) | Provider **SNI**, Address Space **SnesABus**, Memory Mapping **Auto** ([détails](#réglages-demotracker)) |
 | [Tracker ALttPR Muffins](https://alttprtracker.mfns.dev/) (web, dans Chrome, Edge, Firefox ou Brave) | Garder le Host `localhost` ([détails](#réglages-du-tracker-muffins)) |
+| [LiveSplit](https://livesplit.org/) (autosplitter) | Rien de spécial |
 | [Archipelago](https://archipelago.gg/), SNI Client | Utiliser ce `sni.exe` dans le dossier `SNI` d'Archipelago ([détails](#archipelago)) |
 | `manage_files` et `send_file` (inclus) | Rien de spécial |
 
-Ces applications ont été essayées sur du vrai matériel, sous Windows. Les autres applications compatibles avec SNI devraient
-fonctionner aussi.
+Ces applications ont été essayées sur du vrai matériel, sous Windows. Les autres applications compatibles avec SNI
+devraient fonctionner aussi, et vous pouvez en utiliser plusieurs en même temps.
 
 ### Réglages d'EmoTracker
 
@@ -323,13 +326,15 @@ la même chose.
 ## Ce qui a été testé
 
 Matériel utilisé : sd2snes Mk.III, c'est-à-dire la FX Pak Pro (le même appareil sous deux noms), firmware 3.0.1 à
-3.1b16, Link 1.0.0 à 1.1.0b21, Windows 11. La liste ci-dessous concerne Windows ; pour Linux, voir
+3.1, Link 1.0.0 à 1.1.0, Windows 11. La liste ci-dessous concerne Windows ; pour Linux, voir
 [Linux](#linux-expérimental). Pas encore essayée : l'ancienne sd2snes Mk.II. Vos retours avec d'autres configurations
 sont bienvenus dans les [issues](https://github.com/JohnnyGretis/sni-wifi/issues).
 
-Pendant 71 minutes de lectures comme un tracker (environ 24 500 lectures, avec un overlay qui lisait en même temps),
-aucune lecture n'a échoué ; une lecture prenait d'habitude 55 ms, et quelques-unes 1 à 2 s quand le Wi-Fi lui-même
-ralentissait. Une ROM complète de 4 Mio relue depuis la cartouche était identique au fichier.
+Une partie complète de deux heures d'*A Link to the Past* (un randomizer avec musique MSU-1) a été jouée en Wi-Fi avec
+EmoTracker, LiveSplit et un overlay OBS branchés en même temps, avec le Link 1.1.0. Une lecture prenait d'habitude
+environ 10 ms, le jeu est resté à 60 images par seconde, et LiveSplit s'est arrêté tout seul à la fin. De temps en
+temps, il y a une pause d'environ une demi-seconde ; une fois, tout a attendu 2 s, puis a repris tout seul. Une ROM
+complète de 4 Mio relue depuis la cartouche était identique au fichier.
 
 La lecture des 128 Kio de mémoire de travail a pris environ 0,5 s. Un fichier de 2 Mio a été envoyé à environ
 600 Kio/s puis relu, identique, à environ 550 Kio/s ; la vitesse dépend de votre Wi-Fi.
@@ -348,12 +353,13 @@ La lecture des 128 Kio de mémoire de travail a pris environ 0,5 s. Un fichier d
 | Envoyer et lancer une ROM avec `send_file` | non couvert | oui |
 | Écriture en mémoire pendant une partie (WRAM) | oui | oui |
 | Écriture dans la sauvegarde (SRAM) | oui | oui |
-| Interfaces gRPC et usb2snes de SNI | non couvert | oui |
+| Interfaces gRPC et usb2snes de SNI | usb2snes seulement : écritures en mémoire et envois | oui |
+| Plusieurs applications en même temps (tracker, autosplitter, overlay) | oui | oui |
 | SNI Client d'Archipelago (*A Link to the Past*, un et deux joueurs) : coffres lus, objets envoyés et reçus | non couvert | oui |
 | Reconnexion après avoir éteint et rallumé la console | connexion coupée seulement | oui, après une courte attente |
 | Link débranché pendant une partie, puis rebranché | Link silencieux | oui : les lectures échouent après 5 s, tout reprend environ 13 s après le retour du Link sur le Wi-Fi |
 | Notifications (fichier refusé, console perdue puis retrouvée) | oui | oui |
-| Connexion USB d'origine (détection, liste des fichiers) | non couvert | oui |
+| Connexion USB d'origine (détection, mémoire, fichiers) | non couvert | oui |
 | Déplacer vers un autre dossier | refusé | **impossible** |
 
 </details>
