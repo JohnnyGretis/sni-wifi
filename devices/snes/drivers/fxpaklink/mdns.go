@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -31,8 +32,8 @@ const unicastReply = 1 << 15
 // answers in milliseconds; a longer wait means it has moved, and the name is looked up again.
 var rememberedDialTimeout = 2 * time.Second
 
-// addresses remembers the address each host:port was last reached at. Looking a ".local" name up is slow
-// (seconds the first time on Windows) and sometimes fails for no reason; an application then finds no device
+// addresses remembers the address each host:port was last reached at, or said to be at. Looking a ".local" name up
+// is slow (seconds the first time on Windows) and sometimes fails for no reason; an application then finds no device
 // and has to try again.
 var addresses = struct {
 	sync.Mutex
@@ -231,15 +232,35 @@ func lookupMDNS(ctx context.Context, name string, to *net.UDPAddr, from []net.IP
 		return nil, err
 	}
 
-	deadline := time.Now().Add(mdnsTimeout)
-	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
-		deadline = d
+	limited, cancel := context.WithTimeout(ctx, mdnsTimeout)
+	defer cancel()
+	var found net.IP
+	askMulticast(limited, query, to, from, func(packet []byte) {
+		if found == nil {
+			found = addressOf(packet, name)
+		}
+		if found != nil {
+			cancel()
+		}
+	})
+	switch {
+	case found != nil:
+		return found, nil
+	case ctx.Err() != nil:
+		return nil, ctx.Err()
 	}
+	return nil, errors.New("no multicast DNS answer for " + name)
+}
 
-	found := make(chan net.IP, len(from))
-	done := make(chan struct{}, len(from))
+// askMulticast sends query to `to` from each of the `from` addresses, and again every mdnsRepeat. It hands over the
+// packets that come back, one at a time, until ctx ends or there is nothing left to listen with.
+func askMulticast(ctx context.Context, query []byte, to *net.UDPAddr, from []net.IP, heard func(packet []byte)) {
+	ctx, cancel := context.WithCancel(ctx)
+	packets := make(chan []byte)
+	ended := make(chan struct{}, len(from))
 	var sockets []*net.UDPConn
 	defer func() {
+		cancel()
 		for _, s := range sockets {
 			_ = s.Close()
 		}
@@ -250,21 +271,20 @@ func lookupMDNS(ctx context.Context, name string, to *net.UDPAddr, from []net.IP
 			continue
 		}
 		sockets = append(sockets, s)
-		_ = s.SetDeadline(deadline)
-		if _, err = s.WriteToUDP(query, to); err != nil {
-			done <- struct{}{}
-			continue
-		}
 		go func() {
-			defer func() { done <- struct{}{} }()
+			defer func() { ended <- struct{}{} }()
+			if _, err := s.WriteToUDP(query, to); err != nil {
+				return
+			}
 			buf := make([]byte, 9000)
 			for {
 				n, _, err := s.ReadFromUDP(buf)
 				if err != nil {
 					return
 				}
-				if answer := addressOf(buf[:n], name); answer != nil {
-					found <- answer
+				select {
+				case packets <- slices.Clone(buf[:n]):
+				case <-ctx.Done():
 					return
 				}
 			}
@@ -273,26 +293,19 @@ func lookupMDNS(ctx context.Context, name string, to *net.UDPAddr, from []net.IP
 
 	repeat := time.NewTicker(mdnsRepeat)
 	defer repeat.Stop()
-	for waiting := len(sockets); waiting > 0; {
+	for listening := len(sockets); listening > 0; {
 		select {
-		case ip := <-found:
-			return ip, nil
-		case <-done:
-			waiting--
+		case packet := <-packets:
+			heard(packet)
+		case <-ended:
+			listening--
 		case <-repeat.C:
 			for _, s := range sockets {
 				_, _ = s.WriteToUDP(query, to)
 			}
 		case <-ctx.Done():
-			return nil, ctx.Err()
+			return
 		}
-	}
-	// the last reader may have answered just before finishing:
-	select {
-	case ip := <-found:
-		return ip, nil
-	default:
-		return nil, errors.New("no multicast DNS answer for " + name)
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"log"
 	"net"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -21,7 +22,8 @@ import (
 const (
 	driverName = "fxpaklink"
 
-	// DefaultHosts is the mDNS name the sd2snes+ Link announces.
+	// DefaultHosts is the name a sd2snes+ Link has until its owner changes it. As the setting, which SNI writes in
+	// everybody's settings file, it means that nobody chose a Link: whatever Links there are will do.
 	DefaultHosts = "sd2snes.local:23074"
 	defaultPort  = "23074"
 )
@@ -78,7 +80,8 @@ type hostState struct {
 
 type Driver struct {
 	container devices.DeviceContainer
-	hosts     []string
+	hosts     []string    // the Links of the settings
+	search    *linkSearch // finds the Links when the settings do not choose any, nil otherwise
 
 	// mu guards the detection state, which several services may ask for at once.
 	mu     sync.Mutex
@@ -111,11 +114,51 @@ func (d *Driver) HasCapabilities(capabilities ...sni.DeviceCapability) (bool, er
 	return devices.CheckCapabilities(capabilities, driverCapabilities)
 }
 
-// Detect reports the configured links that currently answer and have a cartridge.
+// Detect reports the Links that currently answer and have a cartridge: those of the settings, or else those that the
+// network knows.
 func (d *Driver) Detect() ([]devices.DeviceDescriptor, error) {
-	results := make([]probeResult, len(d.hosts))
+	if d.search == nil {
+		return d.present(d.hosts), nil
+	}
+	d.search.refresh()
+	if known := d.search.hosts(); len(known) > 0 {
+		return d.present(known), nil
+	}
+
+	// No Link said where it is. It may be about to, or the network may not let the driver ask: the system then knows
+	// how to reach the usual name. Try both at once.
+	usual := make(chan []devices.DeviceDescriptor, 1)
+	go func() { usual <- d.present(d.hosts) }()
+	d.search.settle()
+	if found := d.present(d.search.hosts()); len(found) > 0 {
+		return found, nil
+	}
+	found := <-usual
+	if len(found) == 0 {
+		// the first answer of a Link may have been lost, and the next one have come in the meantime
+		return d.present(d.search.hosts()), nil
+	}
+	if addr, ok := rememberedAddress(d.hosts[0]); ok {
+		d.search.note(d.hosts[0], addr)
+	}
+	return found, nil
+}
+
+// links lists the Links to talk about: those of the settings, or those found on the network once there are any.
+func (d *Driver) links() []string {
+	if d.search != nil {
+		if found := d.search.hosts(); len(found) > 0 {
+			return found
+		}
+	}
+	return d.hosts
+}
+
+// present reports those of the hosts that currently answer and have a cartridge.
+func (d *Driver) present(hosts []string) []devices.DeviceDescriptor {
+	results := make([]probeResult, len(hosts))
 	var wg sync.WaitGroup
-	for i, host := range d.hosts {
+	for i, host := range hosts {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -124,10 +167,13 @@ func (d *Driver) Detect() ([]devices.DeviceDescriptor, error) {
 	}
 	wg.Wait()
 
-	devs := make([]devices.DeviceDescriptor, 0, len(d.hosts))
-	for i, host := range d.hosts {
+	devs := make([]devices.DeviceDescriptor, 0, len(hosts))
+	for i, host := range hosts {
 		if !results[i].found {
 			continue
+		}
+		if d.search != nil {
+			d.search.answered(host)
 		}
 		devs = append(devs, devices.DeviceDescriptor{
 			Uri:                 url.URL{Scheme: driverName, Host: host},
@@ -138,17 +184,13 @@ func (d *Driver) Detect() ([]devices.DeviceDescriptor, error) {
 			System:              "snes",
 		})
 	}
-	return devs, nil
+	return devs
 }
 
 // check returns the recent state of a host, starting a probe when that state is too old.
 func (d *Driver) check(host string) probeResult {
 	d.mu.Lock()
-	state, ok := d.states[host]
-	if !ok {
-		state = &hostState{}
-		d.states[host] = state
-	}
+	state := d.stateOf(host)
 	if state.known && time.Now().Before(state.result.expires) {
 		defer d.mu.Unlock()
 		return state.result
@@ -194,6 +236,36 @@ func (d *Driver) check(host string) probeResult {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return state.result
+}
+
+// stateOf returns what is known about a host. A Link that was given another name keeps its state, so that a console that
+// was lost is found again whatever its Link is called by then. d.mu must be held.
+func (d *Driver) stateOf(host string) *hostState {
+	state, ok := d.states[host]
+	if ok {
+		return state
+	}
+	state = &hostState{}
+	for _, name := range slices.Backward(d.namesOf(host)[1:]) {
+		if before, ok := d.states[name]; ok {
+			state = before
+			state.result.expires = time.Time{} // to be checked under its new name
+			delete(d.states, name)
+			break
+		}
+	}
+	d.states[host] = state
+	return state
+}
+
+// namesOf lists the hosts that lead to the same Link: this one, then those it was before its owner changed its name.
+// Applications that were connected by then go on using these.
+func (d *Driver) namesOf(host string) []string {
+	names := []string{host}
+	if d.search != nil {
+		names = append(names, d.search.earlier(host)...)
+	}
+	return names
 }
 
 func (d *Driver) probe(host string) probeResult {
@@ -248,6 +320,24 @@ func (d *Driver) openDevice(uri *url.URL) (devices.Device, error) {
 	dev := newDevice(uri.Host)
 	d.opened[uri.Host] = dev
 	return dev, nil
+}
+
+// letGo closes what is open under a name that was given to another Link. It leads to the other console from now on: an
+// application that was using the first one must notice, and not go on as if nothing had changed.
+func (d *Driver) letGo(host string) {
+	d.openedMu.Lock()
+	dev, ok := d.opened[host]
+	d.openedMu.Unlock()
+	if ok && !dev.IsClosed() {
+		log.Printf("%s: closing what was open as %s, which is another Link now\n", driverName, hostName(host))
+		using := dev.usedWithin(searchEveryFound)
+		_ = dev.Close()
+		if !using {
+			// nobody is there to notice, and the next application has nothing to do with it
+			d.container.DeleteDevice(host)
+		}
+	}
+	forgetFirmware(host) // the cartridge of the other one may have another
 }
 
 func (d *Driver) DisconnectAll() {
@@ -309,6 +399,16 @@ func parseHosts(list string) []string {
 	return hosts
 }
 
+// driverFor makes the driver for the hosts of the settings. The default one means that nobody chose a Link.
+func driverFor(hosts []string) *Driver {
+	if len(hosts) == 1 && strings.EqualFold(hosts[0], DefaultHosts) {
+		d := newDriver([]string{DefaultHosts})
+		d.search = newLinkSearch(DefaultHosts, d.letGo)
+		return d
+	}
+	return newDriver(hosts)
+}
+
 func DriverInit() {
 	if config.Config.GetBool("fxpaklink_disable") {
 		log.Printf("disabling %s snes driver\n", driverName)
@@ -328,8 +428,12 @@ func DriverInit() {
 		log.Printf("%s: files sent to the card are not checked\n", driverName)
 	}
 
-	log.Printf("%s: enabling Wi-Fi driver for %s\n", driverName, strings.Join(hosts, ", "))
-	d := newDriver(hosts)
+	d := driverFor(hosts)
+	if d.search != nil {
+		log.Printf("%s: enabling Wi-Fi driver for every Link on the network\n", driverName)
+	} else {
+		log.Printf("%s: enabling Wi-Fi driver for %s\n", driverName, strings.Join(hosts, ", "))
+	}
 	registerForStatus(d)
 	devices.Register(driverName, d)
 }

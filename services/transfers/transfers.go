@@ -166,7 +166,8 @@ func (r *reporter) finish(s *sending, err error) {
 
 func (r *reporter) tell(title, msg string) {
 	r.mu.Lock()
-	aboutAFile := strings.Contains(title, "file")
+	// a console is not a file, even one whose Link is called "profile"
+	aboutAFile := strings.Contains(title, "file") && !strings.HasPrefix(title, "Console ")
 	if aboutAFile && r.running > 0 {
 		r.told = message{title, msg}
 		r.mu.Unlock()

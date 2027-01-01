@@ -3,8 +3,10 @@ package tray
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/url"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -12,6 +14,7 @@ import (
 	"github.com/alttpo/snes-devices/devices"
 	"github.com/alttpo/snes-devices/protos/sni"
 	"sni/devices/snes/detect"
+	"sni/devices/snes/displayname"
 	"sni/util"
 )
 
@@ -151,6 +154,16 @@ func (r *resetter) run(kind resetKind) {
 	}
 
 	consoles := resettable(kind, r.detect(), r.able)
+	if len(consoles) > 1 {
+		// somebody may be playing on another one: only the one that is pointed at is reset
+		at := slices.IndexFunc(consoles, func(d devices.DeviceDescriptor) bool {
+			return r.confirm(fmt.Sprintf("More than one was found.\n\n%s on this one?\n\n%s", kind.name, displayname.Of(d)))
+		})
+		if at < 0 {
+			return
+		}
+		consoles = consoles[at : at+1]
+	}
 	err := error(nil)
 	if len(consoles) == 0 {
 		err = errors.New("No console was found. Check that it is on.")

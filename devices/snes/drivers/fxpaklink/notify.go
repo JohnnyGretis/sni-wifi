@@ -6,6 +6,7 @@ import (
 	"log"
 	"net"
 	"path"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -114,6 +115,15 @@ func hostName(hostPort string) string {
 	return hostPort
 }
 
+// linkName is a Link as people know it: the name they gave it on its page, and the address of that page.
+func linkName(hostPort string) string {
+	host := hostName(hostPort)
+	if name, ok := strings.CutSuffix(host, ".local"); ok {
+		return fmt.Sprintf("Link %q (%s)", name, host)
+	}
+	return "Link " + host
+}
+
 // watchPresence follows whether a host has its console, and tells people when one that an application was
 // using stays out of reach, then when it is back. d.mu must be held.
 func (d *Driver) watchPresence(host string, state *hostState, wasFound, found bool) {
@@ -121,7 +131,7 @@ func (d *Driver) watchPresence(host string, state *hostState, wasFound, found bo
 		state.lostGen++ // the console is back before the wait was over
 		if state.lostShown {
 			state.lostShown = false
-			go notify("Console found again", fmt.Sprintf("SNI reaches the console at %s again.", hostName(host)))
+			go notify("Console found again: "+linkName(host), "SNI reaches the console again.")
 		}
 		return
 	}
@@ -139,17 +149,19 @@ func (d *Driver) watchPresence(host string, state *hostState, wasFound, found bo
 		}
 		d.mu.Unlock()
 		if show {
-			notify("Console lost over Wi-Fi", fmt.Sprintf(
-				"SNI no longer reaches the console at %s. Check that the console is on and that the Link is connected to Wi-Fi.",
-				hostName(host)))
+			notify("Console lost over Wi-Fi: "+linkName(host),
+				"SNI no longer reaches the console. Check that the console is on and that the Link is connected to Wi-Fi.")
 		}
 	})
 }
 
 // inUse tells whether an application used the console of a host recently.
 func (d *Driver) inUse(host string) bool {
+	names := d.namesOf(host)
 	d.openedMu.Lock()
-	dev, ok := d.opened[host]
-	d.openedMu.Unlock()
-	return ok && !dev.IsClosed() && dev.usedWithin(inUseWithin)
+	defer d.openedMu.Unlock()
+	return slices.ContainsFunc(names, func(name string) bool {
+		dev, ok := d.opened[name]
+		return ok && !dev.IsClosed() && dev.usedWithin(inUseWithin)
+	})
 }

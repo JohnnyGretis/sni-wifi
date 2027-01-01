@@ -102,6 +102,8 @@ func TestAConsoleMessageIsNotTheReportOnAFile(t *testing.T) {
 	_, done := r.start("/a.sfc")
 	r.tell("Console found again", "SNI reaches the console again.")
 	expect(t, shown, "Console found again", "SNI reaches the console again.")
+	r.tell(`Console lost over Wi-Fi: Link "profile"`, "Check that the console is on.")
+	expect(t, shown, `Console lost over Wi-Fi: Link "profile"`, "Check that the console is on.")
 	done(nil)
 	expect(t, shown, "File sent", "a.sfc is on the card.")
 }

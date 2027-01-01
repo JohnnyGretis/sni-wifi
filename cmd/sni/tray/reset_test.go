@@ -65,6 +65,51 @@ func TestReset(t *testing.T) {
 	}
 }
 
+func TestResetActsOnOneConsoleOnly(t *testing.T) {
+	var found []devices.DeviceDescriptor
+	consoles := map[string]*fakeConsole{}
+	for _, name := range []string{"sd2snes", "chambre", "salon"} {
+		found = append(found, devices.DeviceDescriptor{Kind: "fxpaklink", DisplayName: name})
+	}
+	for _, c := range []struct {
+		there     int
+		yes       string // the console that people say yes to
+		questions int
+		done      string
+	}{
+		{1, "", 1, "sd2snes"}, // the only one there: nothing more to ask
+		{3, "sd2snes", 2, "sd2snes"},
+		{3, "salon", 4, "salon"},
+		{3, "nobody", 4, ""},
+	} {
+		clear(consoles)
+		questions := 0
+		r := &resetter{
+			confirm: func(question string) bool {
+				questions++
+				return questions == 1 || strings.HasSuffix(question, "Reset game on this one?\n\n"+c.yes)
+			},
+			detect: func() []devices.DeviceDescriptor { return found[:c.there] },
+			able:   func(devices.DeviceDescriptor) bool { return true },
+			open: func(d devices.DeviceDescriptor) (devices.AutoCloseableDevice, error) {
+				consoles[d.DisplayName] = &fakeConsole{}
+				return consoles[d.DisplayName], nil
+			},
+			tell: func(title, msg string) { t.Errorf("said %s: %s", title, msg) },
+		}
+		r.run(resetGame)
+		var done []string
+		for name, console := range consoles {
+			if len(console.done) > 0 {
+				done = append(done, name)
+			}
+		}
+		if strings.Join(done, " ") != c.done || questions != c.questions {
+			t.Errorf("%d consoles, yes to %q: reset %q after %d questions, want %q after %d", c.there, c.yes, done, questions, c.done, c.questions)
+		}
+	}
+}
+
 func TestWhatIsReset(t *testing.T) {
 	ra, nwa := devices.DeviceDescriptor{Kind: "retroarch"}, devices.DeviceDescriptor{Kind: "emunwa"}
 	lua := devices.DeviceDescriptor{Kind: "luabridge"}

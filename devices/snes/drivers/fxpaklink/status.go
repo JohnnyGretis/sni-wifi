@@ -31,11 +31,12 @@ func registerForStatus(d *Driver) {
 }
 
 func (d *Driver) statusLines() []string {
+	hosts := d.links()
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	lines := make([]string, 0, len(d.hosts))
-	for _, host := range d.hosts {
+	lines := make([]string, 0, len(hosts))
+	for _, host := range hosts {
 		state := d.states[host]
 		switch {
 		case state == nil || !state.known:

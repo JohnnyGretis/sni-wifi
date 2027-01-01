@@ -72,7 +72,8 @@ var (
 		// succeed, so this isolates the timing from the logging.
 		"fxpakpro_chunk_delay": "0s",
 
-		// FX Pak Pro / SD2SNES over Wi-Fi: comma separated host or host:port list of usb2snes links
+		// FX Pak Pro / SD2SNES over Wi-Fi: comma separated host or host:port list of usb2snes links. With the default,
+		// every Link on the network is found, whatever its name
 		"fxpaklink_disable": false,
 		"fxpaklink_hosts":   "sd2snes.local:23074",
 		// read each file sent to the card back and compare it:

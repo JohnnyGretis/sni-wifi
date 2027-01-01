@@ -141,10 +141,7 @@ func TestLostConsoleIsNotifiedThenFoundAgain(t *testing.T) {
 
 	setNoCart(f, true)
 	detectUntil(t, d, false)
-	lost := n.waitFor(t, "Console lost", 2*time.Second)
-	if host := hostName(f.host()); !strings.Contains(lost, host) {
-		t.Errorf("%q does not name %s", lost, host)
-	}
+	n.waitFor(t, "Console lost over Wi-Fi: Link "+hostName(f.host())+": ", 2*time.Second)
 
 	setNoCart(f, false)
 	detectUntil(t, d, true)

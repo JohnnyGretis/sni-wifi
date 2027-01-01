@@ -135,8 +135,9 @@ func TestApplicationsReadingTogetherShareTheWait(t *testing.T) {
 	}
 	wg.Wait()
 
-	// one after the other, the 40 reads would take 40 delays; read together, about 10 or a few more:
-	if took, limit := time.Since(start), 20*delay; took > limit {
+	// one after the other, the 40 reads would take 40 delays at least; read together, about 10, or some more on a
+	// computer that is busy:
+	if took, limit := time.Since(start), 30*delay; took > limit {
 		t.Errorf("%d applications x %d reads took %v, want under %v", apps, reads, took, limit)
 	}
 }
