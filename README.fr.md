@@ -133,8 +133,20 @@ Rien à installer : décompressez, puis lancez `sni.exe` (Windows) ou `./sni` (L
 4. Une icône apparaît près de l'horloge. Dans son menu **Devices**, la cartouche s'affiche sous
    `FX Pak Pro Wi-Fi (sd2snes.local:23074)`. Utilisez **Refresh** au besoin.
 
-Il n'y a rien à configurer dans SNI : le Link est trouvé par son nom, d'habitude en moins d'une seconde. Après avoir
+Il n'y a rien à configurer dans SNI : il trouve le Link tout seul, d'habitude en moins d'une seconde. Après avoir
 éteint et rallumé la console, elle revient toute seule après une courte attente.
+
+### Un autre nom, ou plusieurs consoles
+
+À partir de la version 1.2 du Link, sa page web permet de changer son nom (**Nom du Link sur le réseau**). SNI trouve
+tout seul chaque Link, peu importe son nom :
+
+* **Après un changement de nom**, il n'y a rien à faire. Si SNI est déjà ouvert, attendez une dizaine de secondes. Mais
+  si vous donnez à un Link l'ancien nom d'un autre, choisissez de nouveau la console dans votre application.
+* **Plusieurs consoles** apparaissent toutes dans le menu **Devices**. Donnez un nom différent à chaque Link pour les
+  reconnaître, puis choisissez la bonne dans votre application. `send_file` ne permet pas de choisir, il prend la
+  première : utilisez plutôt `manage_files`.
+* **Pour n'en utiliser qu'une**, écrivez son nom dans les [réglages](#réglages-de-sni).
 
 ### Le menu de l'icône
 
@@ -144,8 +156,8 @@ Un clic droit sur l'icône près de l'horloge montre :
 * **Reset to menu** (Windows) : retourne au menu de la console ;
 * **Reset game** (Windows) : redémarre le jeu en cours.
 
-Avant un reset, SNI pose la question : ce qui n'est pas sauvegardé est perdu. Ces deux choix sont grisés quand aucune
-console n'est trouvée.
+Avant un reset, SNI pose la question : ce qui n'est pas sauvegardé est perdu. S'il trouve plus d'une console, il
+demande aussi laquelle. Ces deux choix sont grisés quand aucune console n'est trouvée.
 
 ### Les fenêtres de SNI
 
@@ -153,8 +165,8 @@ Sous Windows, SNI ouvre une petite fenêtre :
 
 * pendant l'envoi d'un fichier : une barre de progression, si l'envoi dure plus d'une seconde ;
 * à la fin de l'envoi : **File sent**, ou ce qui n'a pas marché et quoi faire ;
-* quand la console ne répond plus, puis quand elle revient. En Wi-Fi, SNI s'en aperçoit quand une application s'en
-  sert.
+* quand la console ne répond plus, puis quand elle revient. En Wi-Fi, la fenêtre donne le nom et l'adresse du Link, et
+  SNI s'en aperçoit quand une application se sert de la console.
 
 > [!IMPORTANT]
 > **Un seul SNI peut tourner à la fois, et d'autres programmes fournissent le leur, sans Wi-Fi** (Archipelago, par
@@ -175,7 +187,7 @@ Les réglages sont dans `~/.config/sni/config.yaml` (ou `~/.sni` si ce dossier e
 trouvée, indiquez l'adresse du Link : `SNI_FXPAKLINK_HOSTS=192.168.1.50:23074 ./sni` (celle affichée sur la console).
 
 Sous Ubuntu, `manage_files` peut demander deux bibliothèques : `sudo apt install libsm6 libice6`. Dans Ubuntu sous
-Windows (WSL), le nom `sd2snes.local` n'est pas trouvé : indiquez l'adresse.
+Windows (WSL), SNI ne peut pas trouver le Link tout seul : indiquez l'adresse.
 
 Sous Linux, il n'y a pas de barre de progression, les avis sont des notifications, et le menu n'a pas **Reset to
 menu** ni **Reset game** : utilisez le reset de votre application.
@@ -197,6 +209,7 @@ pas été essayés.
 | [Tracker ALttPR Muffins](https://alttprtracker.mfns.dev/) (web, dans Chrome, Edge, Firefox ou Brave) | Garder le Host `localhost` ([détails](#réglages-du-tracker-muffins)) |
 | [LiveSplit](https://livesplit.org/) (autosplitter) | Rien de spécial |
 | [Archipelago](https://archipelago.gg/), SNI Client | Utiliser ce `sni.exe` dans le dossier `SNI` d'Archipelago ([détails](#archipelago)) |
+| Multiworld de [samus.link](https://samus.link/) (*Super Metroid* et *A Link to the Past* combinés) | Cliquer sur **Connect** dans la page de la partie ([détails](#samuslink-multiworld)) |
 | `manage_files` et `send_file` (inclus) | Rien de spécial |
 
 Ces applications ont été essayées sur du vrai matériel, sous Windows. Les autres applications compatibles avec SNI
@@ -209,7 +222,7 @@ Lancez d'abord `sni.exe`, puis dans le menu de suivi automatique d'EmoTracker, c
 | Réglage | Valeur |
 | --- | --- |
 | Provider | **SNI** |
-| Device | **FX Pak Pro Wi-Fi** (`sd2snes.local:23074`) ; utilisez **Refresh** s'il n'apparaît pas |
+| Device | **FX Pak Pro Wi-Fi** (`sd2snes.local:23074`, ou le nom de votre Link) ; utilisez **Refresh** s'il n'apparaît pas |
 | Address Space | **SnesABus** |
 | Memory Mapping | **Auto** |
 
@@ -244,6 +257,24 @@ Archipelago lancée, la reconnaît. Connectez-vous à votre serveur comme d'habi
 Essayé avec une partie de *A Link to the Past* à un joueur : la ROM a été envoyée en Wi-Fi avec `send_file`, les coffres
 ont été lus pendant la partie, et un objet envoyé par le serveur est arrivé dans le jeu. Juste après la connexion, le
 client peut afficher `Error reading … received 0` ; il se reconnecte tout seul.
+
+### samus.link (multiworld)
+
+[samus.link](https://samus.link/) combine *Super Metroid* et *A Link to the Past* en un seul jeu, où plusieurs joueurs
+trouvent des objets les uns pour les autres. Sa page cherche SNI toute seule :
+
+1. Lancez `sni.exe`.
+2. Sur [samus.link](https://samus.link/configure), créez une partie avec **Game mode** réglé sur **Multiworld**, ou ouvrez
+   le lien qu'on vous a donné. Cliquez sur **Register** sous votre nom, choisissez vos deux ROM, puis **Download ROM**.
+3. Envoyez cette ROM avec `send_file`, puis allez à l'écran de choix de la partie dans le jeu.
+4. De retour sur la page, cliquez sur **Connect**. Si le navigateur demande une permission, autorisez-la. La page affiche
+   alors **Multiworld session running** : gardez-la ouverte pendant que vous jouez.
+5. **Fermez la page quand vous arrêtez de jouer à ce jeu.** Tant qu'elle est ouverte, elle continue d'écrire les objets
+   reçus dans la mémoire de sauvegarde de la console, peu importe ce qui y tourne. La sauvegarde d'un autre jeu pourrait
+   être abîmée.
+
+Essayé par une seule personne dans une partie à deux joueurs : un objet a été envoyé à l'autre joueur, puis 95 objets
+sont arrivés d'un coup, sans aucune perte. Deux consoles qui jouent ensemble n'ont pas été essayées.
 
 ### Émulateurs
 
@@ -286,7 +317,7 @@ Voir `snfm_user_manual.md` dans le téléchargement.
 | --- | --- |
 | La cartouche n'apparaît pas | Console allumée, Link alimenté et sur le même réseau que le PC |
 | Ça fonctionnait et ça a disparu | Un autre SNI a peut-être démarré à la place : cherchez **wifi** en haut du menu de l'icône, quittez-le et lancez celui-ci |
-| Toujours rien | Sous Windows, dans PowerShell : `Test-NetConnection sd2snes.local -Port 23074`. En cas d'échec, [indiquez l'adresse IP](#réglages-de-sni) affichée sur la console |
+| Toujours rien | Sous Windows, dans PowerShell : `Test-NetConnection sd2snes.local -Port 23074` (avec le nom de votre Link, si vous l'avez changé). En cas d'échec, [indiquez l'adresse IP](#réglages-de-sni) affichée sur la console |
 | `sni.exe` dit qu'il ne peut pas démarrer | Un autre SNI est déjà ouvert |
 | L'écriture en mémoire pendant une partie échoue | Il faut un jeu en cours sans puce spéciale, ou un jeu DSP |
 | L'envoi d'une ROM échoue, ou SNI dit « Turn off the Link's radio » | Le Link refuse les fichiers pendant que sa radio joue. Éteignez la radio. Si c'est encore refusé, éteignez et rallumez la console |
@@ -298,10 +329,12 @@ Les journaux sont dans `%LOCALAPPDATA%\sni` sous Windows et `~/.config/sni` sous
 
 ### Réglages de SNI
 
-Facultatifs. Dans `%LOCALAPPDATA%\sni\config.yaml` (Linux : `~/.config/sni/config.yaml`) :
+Facultatifs. Dans `%LOCALAPPDATA%\sni\config.yaml` (Linux : `~/.config/sni/config.yaml`). Relancez SNI après un
+changement.
 
 ```yaml
-# une adresse IP si votre réseau ne trouve pas sd2snes.local ; plusieurs entrées possibles, séparées par des virgules
+# sd2snes.local:23074 (par défaut) : SNI trouve tout seul chaque Link, peu importe son nom
+# autre chose : SNI utilise seulement ce qui est écrit ici, des noms ou des adresses IP, séparés par des virgules
 fxpaklink_hosts: 192.168.1.50:23074
 # désactiver le pilote Wi-Fi
 fxpaklink_disable: false
@@ -326,9 +359,9 @@ la même chose.
 ## Ce qui a été testé
 
 Matériel utilisé : sd2snes Mk.III, c'est-à-dire la FX Pak Pro (le même appareil sous deux noms), firmware 3.0.1 à
-3.1, Link 1.0.0 à 1.1.0, Windows 11. La liste ci-dessous concerne Windows ; pour Linux, voir
-[Linux](#linux-expérimental). Pas encore essayée : l'ancienne sd2snes Mk.II. Vos retours avec d'autres configurations
-sont bienvenus dans les [issues](https://github.com/JohnnyGretis/sni-wifi/issues).
+3.1 et la bêta 3.2b6, Link 1.0.0 à 1.1.0 et la bêta 1.2b6, Windows 11. La liste ci-dessous concerne Windows ; pour
+Linux, voir [Linux](#linux-expérimental). Pas encore essayée : l'ancienne sd2snes Mk.II. Vos retours avec d'autres
+configurations sont bienvenus dans les [issues](https://github.com/JohnnyGretis/sni-wifi/issues).
 
 Une partie complète de deux heures d'*A Link to the Past* (un randomizer avec musique MSU-1) a été jouée en Wi-Fi avec
 EmoTracker, LiveSplit et un overlay OBS branchés en même temps, avec le Link 1.1.0. Une lecture prenait d'habitude
@@ -356,6 +389,8 @@ La lecture des 128 Kio de mémoire de travail a pris environ 0,5 s. Un fichier d
 | Interfaces gRPC et usb2snes de SNI | usb2snes seulement : écritures en mémoire et envois | oui |
 | Plusieurs applications en même temps (tracker, autosplitter, overlay) | oui | oui |
 | SNI Client d'Archipelago (*A Link to the Past*, un et deux joueurs) : coffres lus, objets envoyés et reçus | non couvert | oui |
+| Multiworld de samus.link (une seule personne dans une partie à deux joueurs) : objets envoyés et reçus | non couvert | oui |
+| Link avec un autre nom, plusieurs Links en même temps | oui | un vrai Link : avec un autre nom, et à côté de deux Links simulés |
 | Reconnexion après avoir éteint et rallumé la console | connexion coupée seulement | oui, après une courte attente |
 | Link débranché pendant une partie, puis rebranché | Link silencieux | oui : les lectures échouent après 5 s, tout reprend environ 13 s après le retour du Link sur le Wi-Fi |
 | Notifications (fichier refusé, console perdue puis retrouvée) | oui | oui |
