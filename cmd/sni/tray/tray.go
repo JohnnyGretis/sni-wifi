@@ -116,7 +116,7 @@ func ShowMessage(appName, title, msg string) {
 		func() {
 			systray.SetIcon(icon.Data)
 
-			versionText := fmt.Sprintf("Super Nintendo Interface %s (%s)", appversion.Version, appversion.Commit)
+			versionText := "Super Nintendo Interface " + appversion.Version
 			systray.SetTooltip(versionText)
 
 			// show balloon notification for 10 seconds:
@@ -295,7 +295,7 @@ func (t *Tray) HandleNextAction() {
 }
 
 func (t *Tray) Init() {
-	versionText := fmt.Sprintf("Super Nintendo Interface %s (%s)", appversion.Version, appversion.Commit)
+	versionText := "Super Nintendo Interface " + appversion.Version
 	systray.SetTooltip(versionText)
 
 	versionTooltip := fmt.Sprintf("SNI %s (%s) built on %s", appversion.Version, appversion.Commit, appversion.Date)
