@@ -11,6 +11,7 @@ import (
 
 	"github.com/alttpo/snes-devices/devices"
 	"github.com/alttpo/snes-devices/protos/sni"
+	"sni/devices/snes/detect"
 	"sni/util"
 )
 
@@ -105,7 +106,7 @@ func scriptHost(d devices.DeviceDescriptor) string {
 func detectDevices() []devices.DeviceDescriptor {
 	var found []devices.DeviceDescriptor
 	for _, named := range devices.Drivers() {
-		if descs, err := named.Driver.Detect(); err == nil {
+		if descs, err := detect.Devices(named); err == nil {
 			found = append(found, descs...)
 		}
 	}

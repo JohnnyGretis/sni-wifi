@@ -16,6 +16,7 @@ import (
 	"path"
 	"sni/cmd/sni/appversion"
 	"sni/cmd/sni/config"
+	"sni/devices/snes/detect"
 	"sni/services/transfers"
 	"sni/util"
 	"sni/util/hex"
@@ -286,7 +287,10 @@ serverLoop:
 				if config.VerboseLogging {
 					log.Printf("usb2snes: %s: %s detecting devices from driver '%s'\n", clientName, cmd.Opcode, driver.Name)
 				}
-				d, err := driver.Driver.Detect()
+				d, err := detect.Devices(driver)
+				if errors.Is(err, detect.ErrLate) {
+					continue
+				}
 				if err != nil {
 					log.Printf("usb2snes: %s: %s error detecting from driver '%s': %s\n", clientName, cmd.Opcode, driver.Name, err)
 					continue

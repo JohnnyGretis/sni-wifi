@@ -7,6 +7,7 @@ import (
 	"github.com/alttpo/snes-devices/devices"
 	"github.com/alttpo/snes-devices/protos/sni"
 	"google.golang.org/grpc/status"
+	"sni/devices/snes/detect"
 	"sni/devices/snes/displayname"
 )
 
@@ -26,7 +27,10 @@ func (s *DevicesService) ListDevices(ctx context.Context, request *sni.DevicesRe
 	descriptors := make([]devices.DeviceDescriptor, 0, 10)
 	drivers := devices.Drivers()
 	for _, driver := range drivers {
-		d, err := driver.Driver.Detect()
+		d, err := detect.Devices(driver)
+		if errors.Is(err, detect.ErrLate) {
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}

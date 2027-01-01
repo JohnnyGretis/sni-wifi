@@ -11,6 +11,7 @@ import (
 	"sni/cmd/sni/appversion"
 	"sni/cmd/sni/config"
 	"sni/cmd/sni/icon"
+	"sni/devices/snes/detect"
 	"sni/devices/snes/displayname"
 	"sni/util"
 	"strings"
@@ -496,7 +497,7 @@ func RefreshDeviceList() {
 		if named.Name == "fxpakpro" {
 			usbEnabled = true
 		}
-		d, err := named.Driver.Detect()
+		d, err := detect.Devices(named)
 		if err != nil {
 			continue
 		}
